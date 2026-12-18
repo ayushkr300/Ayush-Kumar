@@ -10,17 +10,13 @@
   <meta property="og:title" content="Ayush Kumar — AI + ERP + Industrial Automation" />
   <meta property="og:description" content="Building AI-Powered ERP & Industrial Software Systems" />
   <meta property="og:type" content="website" />
-  <meta name="theme-color" content="#f2f3f1" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#0e1012" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#0c0e11" />
   <link rel="icon" type="image/png" sizes="32x32" href="images/icon.png" />
   <script>
-    /* Set the theme before first paint so the page never flashes the wrong one. */
+    /* Set the theme before first paint so the page never flashes the wrong one. Dark is the Signal default. */
     (function () {
-      try {
-        var saved = localStorage.getItem("theme");
-        var dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-        document.documentElement.dataset.theme = dark ? "dark" : "light";
-      } catch (e) { document.documentElement.dataset.theme = "light"; }
+      try { document.documentElement.dataset.theme = localStorage.getItem("theme") === "light" ? "light" : "dark"; }
+      catch (e) { document.documentElement.dataset.theme = "dark"; }
       document.documentElement.classList.add("js");
     })();
   </script>
@@ -30,7 +26,6 @@
 </head>
 
 <body>
-  <!-- Icon sprite: one stroke weight, drawn once, reused with <use>. -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
       <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /></symbol>
@@ -38,52 +33,26 @@
       <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" /></symbol>
       <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></symbol>
       <symbol id="i-mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-10 6L2 7" /></symbol>
-      <symbol id="i-github" viewBox="0 0 24 24"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" /><path d="M9 18c-4.51 2-5-2-7-2" /></symbol>
+      <symbol id="i-github" viewBox="0 0 24 24"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.850v4" /><path d="M9 18c-4.51 2-5-2-7-2" /></symbol>
       <symbol id="i-linkedin" viewBox="0 0 24 24"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6zM2 9h4v12H2z" /><circle cx="4" cy="4" r="2" /></symbol>
       <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></symbol>
       <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></symbol>
       <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></symbol>
       <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z" /><path d="M22 2 11 13" /></symbol>
-      <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
       <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></symbol>
       <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></symbol>
+      <symbol id="i-out" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9" /></symbol>
     </defs>
   </svg>
 
   <a class="skip" href="#main">Skip to content</a>
-  <div class="progress" aria-hidden="true"></div>
+  <div class="terrain" id="terrain" aria-hidden="true"></div>
+  <div class="progress" aria-hidden="true"><i id="progress"></i></div>
 
   <!-- NAVIGATION -->
   <header class="nav" id="nav">
-    <div class="nav-inner">
-      <a href="#top" class="brand" rel="home">Ayush Kumar</a>
-      <nav class="nav-links" aria-label="Sections">
-        <a href="#work">Work</a>
-        <a href="#cases">Case studies</a>
-        <a href="#stack">Stack</a>
-        <a href="#ai">AI</a>
-        <a href="#timeline">Journey</a>
-        <a href="#contact">Contact</a>
-      </nav>
-      <div class="nav-tools">
-        <button class="tool-btn search-btn" id="open-cmd" type="button" aria-haspopup="dialog">
-          <svg class="icon" aria-hidden="true"><use href="#i-search" /></svg>
-          <span class="search-label">Search</span>
-          <kbd id="cmd-kbd">Ctrl K</kbd>
-        </button>
-        <button class="tool-btn icon-only" id="theme-toggle" type="button" aria-label="Switch to dark theme">
-          <svg class="icon theme-icon-dark" aria-hidden="true"><use href="#i-moon" /></svg>
-          <svg class="icon theme-icon-light" aria-hidden="true"><use href="#i-sun" /></svg>
-        </button>
-        <a href="#contact" class="btn btn-small btn-primary nav-cta">Hire me</a>
-        <button class="tool-btn icon-only menu-btn" id="menu-btn" type="button" aria-expanded="false"
-          aria-controls="mobile-menu" aria-label="Open menu">
-          <svg class="icon icon-open" aria-hidden="true"><use href="#i-menu" /></svg>
-          <svg class="icon icon-close" aria-hidden="true"><use href="#i-close" /></svg>
-        </button>
-      </div>
-    </div>
-    <nav class="mobile-menu" id="mobile-menu" aria-label="Sections" hidden>
+    <a href="#top" class="brand" rel="home">Ayush Kumar</a>
+    <nav class="nav-links" aria-label="Sections">
       <a href="#work">Work</a>
       <a href="#cases">Case studies</a>
       <a href="#stack">Stack</a>
@@ -91,435 +60,359 @@
       <a href="#timeline">Journey</a>
       <a href="#contact">Contact</a>
     </nav>
+    <div class="nav-tools">
+      <button class="tool-btn search-btn" id="open-cmd" type="button" aria-haspopup="dialog">
+        <svg class="icon" aria-hidden="true"><use href="#i-search" /></svg>
+        <span class="search-label">Search</span>
+        <kbd id="cmd-kbd">Ctrl K</kbd>
+      </button>
+      <button class="tool-btn icon-only" id="theme-toggle" type="button" aria-label="Switch to light theme">
+        <svg class="icon theme-icon-dark" aria-hidden="true"><use href="#i-moon" /></svg>
+        <svg class="icon theme-icon-light" aria-hidden="true"><use href="#i-sun" /></svg>
+      </button>
+      <a href="#contact" class="btn btn-small btn-primary nav-cta">Hire me</a>
+      <button class="tool-btn icon-only menu-btn" id="menu-btn" type="button" aria-expanded="false"
+        aria-controls="mobile-menu" aria-label="Open menu">
+        <svg class="icon icon-open" aria-hidden="true"><use href="#i-menu" /></svg>
+        <svg class="icon icon-close" aria-hidden="true"><use href="#i-close" /></svg>
+      </button>
+    </div>
+    <nav class="mobile-menu" id="mobile-menu" aria-label="Sections" hidden>
+      <a href="#work">Work</a>
+      <a href="#cases">Case studies</a>
+      <a href="#stack">Stack</a>
+      <a href="#ai">AI</a>
+      <a href="#erp">ERPNext</a>
+      <a href="#industrial">Factory floor</a>
+      <a href="#timeline">Journey</a>
+      <a href="#why">Why me</a>
+      <a href="#contact">Contact</a>
+    </nav>
   </header>
 
   <main id="main">
 
-    <!-- HERO + WORK share one pinned system map -->
-    <div class="system" id="top">
-
-      <section class="hero" id="home" aria-labelledby="hero-title">
-        <h1 id="hero-title">Building AI‑powered ERP &amp; industrial software&nbsp;systems</h1>
-        <p class="hero-sub">I’m Ayush Kumar, an AI + ERP + automation engineer at Keepsake Automation. I help
-          organizations build ERPNext solutions, AI assistants, cloud infrastructure, and industrial automation
-          platforms that scale — from factory floor to cloud.</p>
-
-        <div class="hero-actions">
-          <a href="Ayush_Kumar%202.pdf" download="Ayush_Kumar_Resume.pdf" class="btn btn-primary">
-            <svg class="icon" aria-hidden="true"><use href="#i-download" /></svg>Download resume</a>
-          <a href="#contact" class="btn btn-ghost">
-            <svg class="icon" aria-hidden="true"><use href="#i-calendar" /></svg>Schedule a call</a>
-          <a href="#work" class="btn btn-ghost">View projects</a>
-        </div>
-        <p class="availability"><span class="dot" aria-hidden="true"></span>Available for freelance &amp; consulting
-        </p>
-
-        <dl class="facts">
-          <div><dt>Projects delivered</dt><dd>5+</dd></div>
-          <div><dt>ERP customisations</dt><dd>8+</dd></div>
-          <div><dt>AI integrations</dt><dd>2+</dd></div>
-          <div><dt>Years experience</dt><dd>2+</dd></div>
-        </dl>
-
-        <div class="trace">
-          <p class="trace-label" id="trace-label">Trace a project through the map</p>
-          <ul class="trace-list" aria-labelledby="trace-label">
-            <li><a href="#p-welddb" data-select="welddb" aria-pressed="false" role="button">Welding data platform</a></li>
-            <li><a href="#p-aiasst" data-select="aiasst" aria-pressed="false" role="button">AI assistant for ERPNext</a></li>
-            <li><a href="#p-dashboard" data-select="dashboard" aria-pressed="false" role="button">Telemetry dashboard</a></li>
-            <li><a href="#p-assessment" data-select="assessment" aria-pressed="false" role="button">Assessment portal</a></li>
-            <li><a href="#p-workflow" data-select="workflow" aria-pressed="false" role="button">Workflow automation</a></li>
-            <li><a href="#p-mcp" data-select="mcp" aria-pressed="false" role="button">MCP integrations</a></li>
-          </ul>
-        </div>
-      </section>
-
-      <!-- The map. The layered list is the readable version; the 3D canvas draws over it when WebGL runs. -->
-      <div class="stage-wrap">
-        <figure class="stage" id="stage" data-state="overview" aria-labelledby="stage-caption-title">
-          <div class="stage-flat" id="stage-flat">
-            <div class="flat-layer" data-layer="2">
-              <p class="flat-name">ERP &amp; AI</p>
-              <ul>
-                <li data-node="users">ERP users</li>
-                <li data-node="portal">Web portal</li>
-                <li data-node="llm">LLM (OpenAI)</li>
-                <li data-node="mcp">MCP server</li>
-                <li data-node="react">React dashboard</li>
-                <li data-node="erpnext">ERPNext</li>
-                <li data-node="workflows">Approval workflows</li>
-                <li data-node="notify">Email / SMS</li>
-              </ul>
-            </div>
-            <div class="flat-layer" data-layer="1">
-              <p class="flat-name">AWS cloud</p>
-              <ul>
-                <li data-node="lambda">Lambda</li>
-                <li data-node="sns">SNS</li>
-                <li data-node="s3">S3</li>
-                <li data-node="api">Node API (EC2)</li>
-                <li data-node="mysql">MySQL</li>
-                <li data-node="cloudwatch">CloudWatch</li>
-              </ul>
-            </div>
-            <div class="flat-layer" data-layer="0">
-              <p class="flat-name">Factory floor</p>
-              <ul>
-                <li data-node="kuka">KUKA welding robots</li>
-                <li data-node="ftp">FTP / SFTP export</li>
-              </ul>
-            </div>
+    <!-- HERO -->
+    <section class="hero" id="top" data-scene="hero" aria-labelledby="hero-title">
+      <div class="hero-grid">
+        <div class="hero-main">
+          <p class="availability rv"><span class="dot" aria-hidden="true"></span>Available for freelance &amp; consulting</p>
+          <h1 id="hero-title" class="rv">Building AI‑powered ERP &amp; industrial software&nbsp;systems</h1>
+          <p class="hero-sub rv">I’m <strong>Ayush Kumar</strong>, an AI + ERP + automation engineer at Keepsake Automation.
+            I help organizations build ERPNext solutions, AI assistants, cloud infrastructure, and industrial automation
+            platforms that scale — from factory floor to cloud.</p>
+          <div class="hero-actions rv">
+            <a href="Ayush_Kumar%202.pdf" download="Ayush_Kumar_Resume.pdf" class="btn btn-primary">
+              <svg class="icon" aria-hidden="true"><use href="#i-download" /></svg>Download resume</a>
+            <a href="https://calendly.com/ayushkumar" target="_blank" rel="noopener" class="btn btn-ghost">
+              <svg class="icon" aria-hidden="true"><use href="#i-calendar" /></svg>Schedule a call</a>
+            <a href="#work" class="btn btn-ghost">View projects</a>
           </div>
-          <div class="stage-3d" id="stage-3d" aria-hidden="true"></div>
-          <figcaption class="stage-caption" aria-live="polite">
-            <p class="stage-caption-title" id="stage-caption-title">The systems behind my work</p>
-            <p class="stage-caption-route" id="stage-caption-route">From the factory floor to the cloud. Pick a
-              project to trace its route.</p>
-            <p class="stage-hint" id="stage-hint" hidden>Drag to turn</p>
-          </figcaption>
-        </figure>
+        </div>
+        <aside class="readout panel rv" aria-labelledby="ro-title">
+          <h2 class="ro-title" id="ro-title">At a glance</h2>
+          <dl class="ro-list" id="facts">
+            <div><dt>Projects delivered</dt><dd><span data-count="5">5</span>+</dd><span class="ro-ticks" aria-hidden="true"></span></div>
+            <div><dt>ERP customisations</dt><dd><span data-count="8">8</span>+</dd><span class="ro-ticks" aria-hidden="true"></span></div>
+            <div><dt>AI integrations</dt><dd><span data-count="2">2</span>+</dd><span class="ro-ticks" aria-hidden="true"></span></div>
+            <div><dt>Years experience</dt><dd><span data-count="2">2</span>+</dd><span class="ro-ticks" aria-hidden="true"></span></div>
+          </dl>
+          <p class="ro-daily">Works with daily: ERPNext, AWS, Docker, Python, React, MySQL, OpenAI, Node.js, PostgreSQL,
+            Laravel, JavaScript, IoT.</p>
+        </aside>
       </div>
+      <p class="hero-hint" id="hero-hint" hidden><span class="ring" aria-hidden="true"></span><span id="hero-hint-text"></span></p>
+    </section>
 
-      <section class="work" id="work" aria-labelledby="work-title">
-        <header class="section-head">
-          <h2 id="work-title">What I’ve built</h2>
-          <p>Real systems deployed in production. Each project solves a specific business problem with measurable
-            outcomes.</p>
+    <!-- WORK: a pinned rail that slides the projects past in 3D -->
+    <section class="rail" id="work" data-scene="work" aria-labelledby="work-title">
+      <div class="rail-pin">
+        <header class="rail-head">
+          <h2 class="h2" id="work-title">What I’ve built</h2>
+          <p class="lede">Real systems deployed in production. Each project solves a specific business problem with
+            measurable outcomes.</p>
         </header>
-
-        <article class="project" id="p-welddb" data-project="welddb" aria-labelledby="p-welddb-t">
-          <h3 id="p-welddb-t">Welding Data Management Platform</h3>
-          <dl class="ps">
-            <div><dt>Problem</dt><dd>Manual logging of KUKA robot welding data caused delays and quality blind spots on the factory floor.</dd></div>
-            <div><dt>Solution</dt><dd>Built a full-stack platform to collect, store, and visualise welding telemetry in real time with automated reporting.</dd></div>
-          </dl>
-          <p class="metric">↑ 40% faster quality review</p>
-          <p class="route">KUKA welding robots → FTP export → Lambda → S3 → MySQL → React dashboard</p>
-          <a class="text-link" href="#case-welddb" data-case="welddb">Read the case study
-            <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></a>
-        </article>
-
-        <article class="project" id="p-aiasst" data-project="aiasst" aria-labelledby="p-aiasst-t">
-          <h3 id="p-aiasst-t">AI Assistant for ERPNext</h3>
-          <dl class="ps">
-            <div><dt>Problem</dt><dd>ERP users struggled to query business data without knowing Frappe’s document model or writing reports.</dd></div>
-            <div><dt>Solution</dt><dd>Integrated an AI assistant with MCP tool-calling that lets users ask natural-language questions and get live ERP data back.</dd></div>
-          </dl>
-          <p class="metric">↓ 60% report generation time</p>
-          <p class="route">ERP users → LLM (OpenAI) → MCP server → ERPNext</p>
-          <a class="text-link" href="#case-aiasst" data-case="aiasst">Read the case study
-            <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></a>
-        </article>
-
-        <article class="project" id="p-dashboard" data-project="dashboard" aria-labelledby="p-dashboard-t">
-          <h3 id="p-dashboard-t">Real-Time Telemetry Dashboard</h3>
-          <dl class="ps">
-            <div><dt>Problem</dt><dd>Production managers had no live visibility into machine uptime, cycle counts, or weld quality across shifts.</dd></div>
-            <div><dt>Solution</dt><dd>Built an industrial dashboard with live data feeds, anomaly alerts, and shift-summary exports using AWS Lambda and S3.</dd></div>
-          </dl>
-          <p class="metric">Real-time monitoring across 3 shifts</p>
-          <p class="route">KUKA welding robots → Lambda → SNS → S3 → Node API (EC2) → React dashboard</p>
-          <a class="text-link" href="#case-dashboard" data-case="dashboard">Read the case study
-            <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></a>
-        </article>
-
-        <article class="project" id="p-assessment" data-project="assessment" aria-labelledby="p-assessment-t">
-          <h3 id="p-assessment-t">Employee Assessment Portal</h3>
-          <dl class="ps">
-            <div><dt>Problem</dt><dd>HR assessments were paper-based, inconsistent, and impossible to track or aggregate for reviews.</dd></div>
-            <div><dt>Solution</dt><dd>Developed a custom ERPNext portal with dynamic forms, scoring logic, and manager dashboards for performance tracking.</dd></div>
-          </dl>
-          <p class="metric">100% paperless assessment flow</p>
-          <p class="route">ERP users → Web portal → ERPNext</p>
-        </article>
-
-        <article class="project" id="p-workflow" data-project="workflow" aria-labelledby="p-workflow-t">
-          <h3 id="p-workflow-t">Manufacturing Workflow Automation</h3>
-          <dl class="ps">
-            <div><dt>Problem</dt><dd>Manual hand-offs between production, QA, and dispatch created bottlenecks and data entry errors.</dd></div>
-            <div><dt>Solution</dt><dd>Built ERPNext workflow automations with custom scripts, email triggers, and role-based approval chains.</dd></div>
-          </dl>
-          <p class="metric">↓ 3 hrs/day manual overhead</p>
-          <p class="route">ERP users → ERPNext → Approval workflows → Email / SMS</p>
-          <a class="text-link" href="#case-erpcust" data-case="erpcust">Read the case study
-            <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></a>
-        </article>
-
-        <article class="project" id="p-mcp" data-project="mcp" aria-labelledby="p-mcp-t">
-          <h3 id="p-mcp-t">MCP Server &amp; Agent Integrations</h3>
-          <dl class="ps">
-            <div><dt>Problem</dt><dd>AI models couldn’t access live business context without brittle custom APIs for every data source.</dd></div>
-            <div><dt>Solution</dt><dd>Built MCP servers exposing ERPNext and IoT data to AI agents with typed tools, auth, and streaming responses.</dd></div>
-          </dl>
-          <p class="metric">Unified AI context layer</p>
-          <p class="route">LLM (OpenAI) → MCP server → ERPNext and MySQL (IoT data)</p>
-        </article>
-      </section>
-    </div>
-
-    <!-- CASE STUDIES -->
-    <section class="cases band" id="cases" aria-labelledby="cases-title">
-      <div class="container">
-        <header class="section-head">
-          <h2 id="cases-title">Case studies</h2>
-          <p>Architecture decisions, technology choices, and measured results from key projects.</p>
-        </header>
-
-        <div class="tabs" role="tablist" aria-label="Case studies">
-          <span class="tab-indicator" aria-hidden="true"></span>
-          <button class="tab" role="tab" id="tab-welddb" aria-controls="case-welddb" aria-selected="true" tabindex="0">WeldDB platform</button>
-          <button class="tab" role="tab" id="tab-aiasst" aria-controls="case-aiasst" aria-selected="false" tabindex="-1">AI ERP assistant</button>
-          <button class="tab" role="tab" id="tab-dashboard" aria-controls="case-dashboard" aria-selected="false" tabindex="-1">Telemetry dashboard</button>
-          <!-- <button class="tab" role="tab" id="tab-assessment" aria-controls="case-assessment">Assessment portal</button> -->
-          <button class="tab" role="tab" id="tab-erpcust" aria-controls="case-erpcust" aria-selected="false" tabindex="-1">ERP customisations</button>
+        <div class="track" id="track">
+          <article class="card" id="p-welddb" aria-labelledby="p-welddb-t">
+            <p class="metric">↑ 40% faster quality review</p>
+            <h3 id="p-welddb-t">Welding Data Management Platform</h3>
+            <p><strong>Problem.</strong> Manual logging of KUKA robot welding data caused delays and quality blind spots on the factory floor.</p>
+            <p><strong>Solution.</strong> Built a full-stack platform to collect, store, and visualise welding telemetry in real time with automated reporting.</p>
+            <ol class="route" aria-label="Data route">
+              <li>KUKA welding robots</li><li>FTP export</li><li>Lambda</li><li>S3</li><li>MySQL</li><li>React dashboard</li>
+            </ol>
+            <a class="text-link" href="#case-welddb" data-case="welddb">Read the case study
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></a>
+          </article>
+          <article class="card" id="p-aiasst" aria-labelledby="p-aiasst-t">
+            <p class="metric">↓ 60% report generation time</p>
+            <h3 id="p-aiasst-t">AI Assistant for ERPNext</h3>
+            <p><strong>Problem.</strong> ERP users struggled to query business data without knowing Frappe’s document model or writing reports.</p>
+            <p><strong>Solution.</strong> Integrated an AI assistant with MCP tool-calling that lets users ask natural-language questions and get live ERP data back.</p>
+            <ol class="route" aria-label="Data route">
+              <li>ERP users</li><li>LLM (OpenAI)</li><li>MCP server</li><li>ERPNext</li>
+            </ol>
+            <a class="text-link" href="#case-aiasst" data-case="aiasst">Read the case study
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></a>
+          </article>
+          <article class="card" id="p-dashboard" aria-labelledby="p-dashboard-t">
+            <p class="metric">Real-time monitoring across 3 shifts</p>
+            <h3 id="p-dashboard-t">Real-Time Telemetry Dashboard</h3>
+            <p><strong>Problem.</strong> Production managers had no live visibility into machine uptime, cycle counts, or weld quality across shifts.</p>
+            <p><strong>Solution.</strong> Built an industrial dashboard with live data feeds, anomaly alerts, and shift-summary exports using AWS Lambda and S3.</p>
+            <ol class="route" aria-label="Data route">
+              <li>KUKA welding robots</li><li>Lambda</li><li>SNS</li><li>S3</li><li>Node API (EC2)</li><li>React dashboard</li>
+            </ol>
+            <a class="text-link" href="#case-dashboard" data-case="dashboard">Read the case study
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></a>
+          </article>
+          <article class="card" id="p-assessment" aria-labelledby="p-assessment-t">
+            <p class="metric">100% paperless assessment flow</p>
+            <h3 id="p-assessment-t">Employee Assessment Portal</h3>
+            <p><strong>Problem.</strong> HR assessments were paper-based, inconsistent, and impossible to track or aggregate for reviews.</p>
+            <p><strong>Solution.</strong> Developed a custom ERPNext portal with dynamic forms, scoring logic, and manager dashboards for performance tracking.</p>
+            <ol class="route" aria-label="Data route">
+              <li>ERP users</li><li>Web portal</li><li>ERPNext</li>
+            </ol>
+          </article>
+          <article class="card" id="p-workflow" aria-labelledby="p-workflow-t">
+            <p class="metric">↓ 3 hrs/day manual overhead</p>
+            <h3 id="p-workflow-t">Manufacturing Workflow Automation</h3>
+            <p><strong>Problem.</strong> Manual hand-offs between production, QA, and dispatch created bottlenecks and data entry errors.</p>
+            <p><strong>Solution.</strong> Built ERPNext workflow automations with custom scripts, email triggers, and role-based approval chains.</p>
+            <ol class="route" aria-label="Data route">
+              <li>ERP users</li><li>ERPNext</li><li>Approval workflows</li><li>Email / SMS</li>
+            </ol>
+            <a class="text-link" href="#case-erpcust" data-case="erpcust">Read the case study
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg></a>
+          </article>
+          <article class="card" id="p-mcp" aria-labelledby="p-mcp-t">
+            <p class="metric">Unified AI context layer</p>
+            <h3 id="p-mcp-t">MCP Server &amp; Agent Integrations</h3>
+            <p><strong>Problem.</strong> AI models couldn’t access live business context without brittle custom APIs for every data source.</p>
+            <p><strong>Solution.</strong> Built MCP servers exposing ERPNext and IoT data to AI agents with typed tools, auth, and streaming responses.</p>
+            <ol class="route" aria-label="Data route">
+              <li>LLM (OpenAI)</li><li>MCP server</li><li>ERPNext</li><li>MySQL (IoT data)</li>
+            </ol>
+          </article>
         </div>
-
-        <!-- WeldDB -->
-        <div class="case" role="tabpanel" id="case-welddb" aria-labelledby="tab-welddb" tabindex="0">
-          <div class="case-body">
-            <p class="case-tag">Industrial · IoT · Full stack</p>
-            <h3>WeldDB — Welding Data Management Platform</h3>
-            <h4>Challenge</h4>
-            <p>Keepsake Automation’s KUKA welding robots produced rich operational data — weld times, arc voltage, wire
-              feed speed — but it was trapped in proprietary machine logs. QA reviews took hours; tracing defects to
-              specific weld parameters was manual and error-prone.</p>
-            <h4>Architecture</h4>
-            <p>Built a pipeline that reads machine exports via FTP → Lambda ingestion → S3 raw storage → MySQL
-              normalised store → React dashboard with live WebSocket updates. AWS CloudWatch handles alerting on
-              anomalous readings.</p>
-            <h4>Technologies</h4>
-            <ul class="tags">
-              <li>Python</li><li>AWS Lambda</li><li>AWS S3</li><li>MySQL</li><li>React</li><li>CloudWatch</li><li>Docker</li><li>Node.js</li>
-            </ul>
-            <h4>Results</h4>
-            <ul class="results">
-              <li>40% reduction in QA review time</li>
-              <li>100% automated data capture — zero manual entry</li>
-              <li>Defect traceability from weld event to robot parameter</li>
-              <li>Real-time alerts for out-of-spec readings</li>
-            </ul>
-          </div>
-          <div class="case-visual" data-tilt>
-            <div class="screen">
-              <div class="screen-metrics">
-                <div><span class="num good">99.2%</span><span class="lbl">Uptime</span></div>
-                <div><span class="num hot">1.2s</span><span class="lbl">Avg latency</span></div>
-                <div><span class="num">8K+</span><span class="lbl">Welds / day</span></div>
-              </div>
-              <div class="bars" aria-hidden="true">
-                <i style="--h:45"></i><i style="--h:60"></i><i style="--h:55"></i><i class="hot" style="--h:80"></i>
-                <i style="--h:70"></i><i class="good" style="--h:90"></i><i style="--h:75"></i><i style="--h:65"></i>
-                <i class="good" style="--h:85"></i><i style="--h:70"></i><i class="hot" style="--h:60"></i><i style="--h:50"></i>
-              </div>
-              <p class="screen-note">Arc voltage readings — last 12 hours</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- AI Assistant -->
-        <div class="case" role="tabpanel" id="case-aiasst" aria-labelledby="tab-aiasst" tabindex="0" hidden>
-          <div class="case-body">
-            <p class="case-tag">AI · ERPNext · MCP</p>
-            <h3>AI Assistant for ERPNext with MCP Integration</h3>
-            <h4>Challenge</h4>
-            <p>Non-technical ERP users needed live business data — sales figures, stock levels, pending tasks — but
-              couldn’t write Frappe filters or navigate document trees. Creating new reports required developer time
-              every time.</p>
-            <h4>Architecture</h4>
-            <p>Built an MCP server exposing ERPNext as typed tools (get_doc, run_report, create_doc). Integrated with
-              OpenAI via tool-calling so the AI can fetch live data, perform actions, and respond conversationally.
-              Deployed behind Frappe’s auth layer.</p>
-            <h4>Technologies</h4>
-            <ul class="tags">
-              <li>Python</li><li>ERPNext</li><li>Frappe</li><li>OpenAI API</li><li>MCP Protocol</li><li>Node.js</li><li>REST API</li>
-            </ul>
-            <h4>Results</h4>
-            <ul class="results">
-              <li>60% reduction in report generation time</li>
-              <li>Non-technical staff can now self-serve data queries</li>
-              <li>AI can create and update ERP records via natural language</li>
-              <li>Secure — respects Frappe’s role-based permissions</li>
-            </ul>
-          </div>
-          <div class="case-visual" data-tilt>
-            <div class="screen chat">
-              <p class="chat-who">User</p>
-              <p class="bubble user">“Show me all open purchase orders this month”</p>
-              <p class="chat-who">AI → MCP tool call</p>
-              <p class="bubble tool"><code>run_report("Purchase Order", filters={month: "June"})</code></p>
-              <p class="chat-who">Response</p>
-              <p class="bubble reply">Found 14 open POs totalling ₹4.2L. Top supplier: Tata Steel (3 orders). 2 overdue
-                by &gt;7 days.</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Dashboard -->
-        <div class="case" role="tabpanel" id="case-dashboard" aria-labelledby="tab-dashboard" tabindex="0" hidden>
-          <div class="case-body">
-            <p class="case-tag">IoT · Cloud · React</p>
-            <h3>Real-Time Welding Analytics Dashboard</h3>
-            <h4>Challenge</h4>
-            <p>Production managers had no centralised view of shop floor activity. Shift handovers relied on verbal
-              briefings; there was no historical trend data to spot process degradation over time.</p>
-            <h4>Architecture</h4>
-            <p>Lambda ingestion functions publish to an SNS topic. S3 stores raw &amp; aggregated time-series. A React
-              dashboard polls a lightweight REST API (Node/Express on EC2) and renders live charts. CloudWatch
-              dashboards feed the alerting layer.</p>
-            <h4>Technologies</h4>
-            <ul class="tags">
-              <li>React</li><li>AWS Lambda</li><li>SNS</li><li>S3</li><li>CloudWatch</li><li>Node.js</li><li>Recharts</li>
-            </ul>
-            <h4>Results</h4>
-            <ul class="results">
-              <li>Live visibility across all 3 production shifts</li>
-              <li>Automated shift-end reports emailed to management</li>
-              <li>Anomaly detection reduced incident response time by 50%</li>
-            </ul>
-          </div>
-          <div class="case-visual" data-tilt>
-            <div class="screen">
-              <div class="screen-metrics">
-                <div><span class="num hot">247</span><span class="lbl">Welds / hr</span></div>
-                <div><span class="num good">98.4%</span><span class="lbl">Pass rate</span></div>
-                <div><span class="num">3</span><span class="lbl">Robots live</span></div>
-              </div>
-              <div class="bars" aria-hidden="true">
-                <i class="good" style="--h:65"></i><i class="good" style="--h:80"></i><i class="hot" style="--h:55"></i><i class="good" style="--h:90"></i>
-                <i class="good" style="--h:75"></i><i class="good" style="--h:60"></i><i class="good" style="--h:95"></i><i class="good" style="--h:70"></i>
-              </div>
-              <p class="screen-note">Pass/fail rate — 8-hour shift</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Assessment (hidden in the original site; kept hidden) -->
-        <!-- <div class="case" role="tabpanel" id="case-assessment" hidden>
-          Employee Assessment Portal — ERPNext · Portal · HR.
-          Challenge: HR ran assessments on paper forms. Scores were manually entered into spreadsheets — slow, error-prone, and impossible to track longitudinally across quarters.
-          Architecture: Custom ERPNext application with a new DocType for assessment templates, configurable scoring criteria, and a web portal for employees to self-assess. Manager dashboards aggregate scores with historical trend charts. Role-based access enforced via Frappe permissions.
-          Technologies: ERPNext, Frappe, Python, Jinja, MariaDB, JavaScript.
-          Results: Fully paperless — 100% digital assessment flow; 3× faster review cycle per employee; Longitudinal performance data now available for HR analytics.
-          Visual: Assessment Scores — Q2 2025: Technical 88%, Leadership 75%, Initiative 92%, Teamwork 83%.
-        </div> -->
-
-        <!-- ERP Customisations -->
-        <div class="case" role="tabpanel" id="case-erpcust" aria-labelledby="tab-erpcust" tabindex="0" hidden>
-          <div class="case-body">
-            <p class="case-tag">ERPNext · Frappe · Full stack</p>
-            <h3>ERPNext Custom Modules &amp; Automations</h3>
-            <h4>Challenge</h4>
-            <p>Off-the-shelf ERPNext didn’t match the client’s manufacturing workflows — custom approval chains,
-              industry-specific document formats, and bespoke reporting were all needed before go-live.</p>
-            <h4>Architecture</h4>
-            <p>Developed custom Frappe apps with new DocTypes, server scripts, and client scripts. Built workflow
-              states with email/SMS notifications at each transition. Custom print formats using Jinja. Role-based
-              dashboards for different departments.</p>
-            <h4>Technologies</h4>
-            <ul class="tags">
-              <li>ERPNext</li><li>Frappe Framework</li><li>Python</li><li>Jinja2</li><li>JavaScript</li><li>MariaDB</li>
-            </ul>
-            <h4>Results</h4>
-            <ul class="results">
-              <li>8+ custom modules deployed to production</li>
-              <li>Automated approval workflows across 4 departments</li>
-              <li>Custom print formats matching industry compliance requirements</li>
-              <li>Zero custom-core modifications — fully upgrade-safe</li>
-            </ul>
-          </div>
-          <div class="case-visual" data-tilt>
-            <div class="screen">
-              <p class="screen-title">Workflow: Purchase Approval</p>
-              <ol class="flow">
-                <li><b class="good">Draft</b><span>submitted by requestor</span></li>
-                <li><b class="hot">Pending Review</b><span>manager notified</span></li>
-                <li><b>Finance Check</b><span>budget validated</span></li>
-                <li><b class="good">Approved</b><span>PO auto-created</span></li>
-              </ol>
-            </div>
-          </div>
+        <div class="rail-foot" aria-hidden="true">
+          <span class="rail-count"><b id="rail-now">1</b> / 6</span>
+          <span class="rail-progress"><i id="rail-bar"></i></span>
         </div>
       </div>
     </section>
 
-    <!-- TECH STACK -->
-    <section class="stack" id="stack" aria-labelledby="stack-title">
-      <div class="container">
-        <header class="section-head">
-          <h2 id="stack-title">Tech stack</h2>
-          <p>Skills organised by domain — each one battle-tested in production systems.</p>
-        </header>
-        <p class="daily"><span>Technologies I work with daily:</span> ERPNext, AWS, Docker, Python, React, MySQL,
-          OpenAI, Node.js, PostgreSQL, Laravel, JavaScript, IoT.</p>
+    <!-- CASE STUDIES: pick a case on the left; each one has its own instrument -->
+    <section class="section cases scrim-side" id="cases" data-scene="cases" aria-labelledby="cases-title">
+      <header class="section-head rv">
+        <h2 class="h2" id="cases-title">Case studies</h2>
+        <p class="lede">Architecture decisions, technology choices, and measured results from key projects.</p>
+      </header>
 
-        <div class="skills">
-          <section class="skill-group" aria-labelledby="sg-erp">
-            <h3 id="sg-erp">ERP / Frappe</h3>
-            <ul>
-              <li><span>ERPNext</span><i style="--w:90"></i><b>90%</b></li>
-              <li><span>Frappe</span><i style="--w:88"></i><b>88%</b></li>
-              <li><span>Custom Apps</span><i style="--w:85"></i><b>85%</b></li>
-              <li><span>Workflows</span><i style="--w:82"></i><b>82%</b></li>
-            </ul>
-          </section>
-          <section class="skill-group" aria-labelledby="sg-ai">
-            <h3 id="sg-ai">AI / ML</h3>
-            <ul>
-              <li><span>OpenAI API</span><i style="--w:85"></i><b>85%</b></li>
-              <li><span>MCP Protocol</span><i style="--w:80"></i><b>80%</b></li>
-              <li><span>RAG Systems</span><i style="--w:75"></i><b>75%</b></li>
-              <li><span>Prompt Eng.</span><i style="--w:82"></i><b>82%</b></li>
-            </ul>
-          </section>
-          <section class="skill-group" aria-labelledby="sg-cloud">
-            <h3 id="sg-cloud">Cloud / DevOps</h3>
-            <ul>
-              <li><span>AWS</span><i style="--w:78"></i><b>78%</b></li>
-              <li><span>Docker</span><i style="--w:75"></i><b>75%</b></li>
-              <li><span>Lambda</span><i style="--w:80"></i><b>80%</b></li>
-              <li><span>CloudWatch</span><i style="--w:72"></i><b>72%</b></li>
-            </ul>
-          </section>
-          <section class="skill-group" aria-labelledby="sg-back">
-            <h3 id="sg-back">Backend</h3>
-            <ul>
-              <li><span>Python</span><i style="--w:88"></i><b>88%</b></li>
-              <li><span>Node.js</span><i style="--w:78"></i><b>78%</b></li>
-              <li><span>Laravel</span><i style="--w:72"></i><b>72%</b></li>
-              <li><span>REST APIs</span><i style="--w:85"></i><b>85%</b></li>
-            </ul>
-          </section>
-          <section class="skill-group" aria-labelledby="sg-front">
-            <h3 id="sg-front">Frontend</h3>
-            <ul>
-              <li><span>React</span><i style="--w:78"></i><b>78%</b></li>
-              <li><span>JavaScript</span><i style="--w:82"></i><b>82%</b></li>
-              <li><span>HTML/CSS</span><i style="--w:85"></i><b>85%</b></li>
-              <li><span>Jinja</span><i style="--w:80"></i><b>80%</b></li>
-            </ul>
-          </section>
-          <section class="skill-group" aria-labelledby="sg-db">
-            <h3 id="sg-db">Databases</h3>
-            <ul>
-              <li><span>MySQL</span><i style="--w:85"></i><b>85%</b></li>
-              <li><span>MariaDB</span><i style="--w:82"></i><b>82%</b></li>
-              <li><span>PostgreSQL</span><i style="--w:70"></i><b>70%</b></li>
-              <li><span>Redis</span><i style="--w:65"></i><b>65%</b></li>
-            </ul>
-          </section>
+      <div class="cases-grid">
+        <div class="ctabs rv" role="tablist" aria-label="Case studies" aria-orientation="vertical">
+          <button class="ctab" role="tab" id="tab-welddb" aria-controls="case-welddb" aria-selected="true" tabindex="0">
+            <b>WeldDB platform</b><small>Industrial · IoT · Full stack</small></button>
+          <button class="ctab" role="tab" id="tab-aiasst" aria-controls="case-aiasst" aria-selected="false" tabindex="-1">
+            <b>AI ERP assistant</b><small>AI · ERPNext · MCP</small></button>
+          <button class="ctab" role="tab" id="tab-dashboard" aria-controls="case-dashboard" aria-selected="false" tabindex="-1">
+            <b>Telemetry dashboard</b><small>IoT · Cloud · React</small></button>
+          <!-- <button class="ctab" role="tab" id="tab-assessment" aria-controls="case-assessment"><b>Assessment portal</b><small>ERPNext · Portal · HR</small></button> -->
+          <button class="ctab" role="tab" id="tab-erpcust" aria-controls="case-erpcust" aria-selected="false" tabindex="-1">
+            <b>ERP customisations</b><small>ERPNext · Frappe · Full stack</small></button>
         </div>
+
+        <div class="case-stage rv">
+          <!-- WeldDB -->
+          <article class="case panel" role="tabpanel" id="case-welddb" aria-labelledby="tab-welddb" tabindex="0">
+            <h3>WeldDB — Welding Data Management Platform</h3>
+            <figure class="instrument">
+              <dl class="readings">
+                <div><dt>Uptime</dt><dd>99.2%</dd></div>
+                <div><dt>Avg latency</dt><dd>1.2s</dd></div>
+                <div><dt>Welds / day</dt><dd>8K+</dd></div>
+              </dl>
+              <div class="scope" data-values="45,60,55,80,70,90,75,65,85,70,60,50" aria-hidden="true"></div>
+              <figcaption>Arc voltage readings — last 12 hours</figcaption>
+            </figure>
+            <div class="case-cols">
+              <div><h4>Challenge</h4>
+                <p>Keepsake Automation’s KUKA welding robots produced rich operational data — weld times, arc voltage, wire
+                  feed speed — but it was trapped in proprietary machine logs. QA reviews took hours; tracing defects to
+                  specific weld parameters was manual and error-prone.</p></div>
+              <div><h4>Architecture</h4>
+                <p>Built a pipeline that reads machine exports via FTP → Lambda ingestion → S3 raw storage → MySQL
+                  normalised store → React dashboard with live WebSocket updates. AWS CloudWatch handles alerting on
+                  anomalous readings.</p></div>
+              <div><h4>Results</h4>
+                <ul class="results">
+                  <li>40% reduction in QA review time</li>
+                  <li>100% automated data capture — zero manual entry</li>
+                  <li>Defect traceability from weld event to robot parameter</li>
+                  <li>Real-time alerts for out-of-spec readings</li>
+                </ul></div>
+              <div><h4>Technologies</h4>
+                <ul class="inline-list">
+                  <li>Python</li><li>AWS Lambda</li><li>AWS S3</li><li>MySQL</li><li>React</li><li>CloudWatch</li><li>Docker</li><li>Node.js</li>
+                </ul></div>
+            </div>
+          </article>
+
+          <!-- AI Assistant -->
+          <article class="case panel" role="tabpanel" id="case-aiasst" aria-labelledby="tab-aiasst" tabindex="0" hidden>
+            <h3>AI Assistant for ERPNext with MCP Integration</h3>
+            <figure class="instrument">
+              <ol class="log">
+                <li><span class="log-who">User</span><p>“Show me all open purchase orders this month”</p></li>
+                <li class="log-tool"><span class="log-who">AI → MCP tool call</span><p><code>run_report("Purchase Order", filters={month: "June"})</code></p></li>
+                <li><span class="log-who">Response</span><p>Found 14 open POs totalling ₹4.2L. Top supplier: Tata Steel (3 orders). 2 overdue by &gt;7 days.</p></li>
+              </ol>
+            </figure>
+            <div class="case-cols">
+              <div><h4>Challenge</h4>
+                <p>Non-technical ERP users needed live business data — sales figures, stock levels, pending tasks — but
+                  couldn’t write Frappe filters or navigate document trees. Creating new reports required developer time
+                  every time.</p></div>
+              <div><h4>Architecture</h4>
+                <p>Built an MCP server exposing ERPNext as typed tools (get_doc, run_report, create_doc). Integrated with
+                  OpenAI via tool-calling so the AI can fetch live data, perform actions, and respond conversationally.
+                  Deployed behind Frappe’s auth layer.</p></div>
+              <div><h4>Results</h4>
+                <ul class="results">
+                  <li>60% reduction in report generation time</li>
+                  <li>Non-technical staff can now self-serve data queries</li>
+                  <li>AI can create and update ERP records via natural language</li>
+                  <li>Secure — respects Frappe’s role-based permissions</li>
+                </ul></div>
+              <div><h4>Technologies</h4>
+                <ul class="inline-list">
+                  <li>Python</li><li>ERPNext</li><li>Frappe</li><li>OpenAI API</li><li>MCP Protocol</li><li>Node.js</li><li>REST API</li>
+                </ul></div>
+            </div>
+          </article>
+
+          <!-- Dashboard -->
+          <article class="case panel" role="tabpanel" id="case-dashboard" aria-labelledby="tab-dashboard" tabindex="0" hidden>
+            <h3>Real-Time Welding Analytics Dashboard</h3>
+            <figure class="instrument">
+              <dl class="readings">
+                <div><dt>Welds / hr</dt><dd>247</dd></div>
+                <div><dt>Pass rate</dt><dd>98.4%</dd></div>
+                <div><dt>Robots live</dt><dd>3</dd></div>
+              </dl>
+              <div class="scope" data-values="65,80,55,90,75,60,95,70" aria-hidden="true"></div>
+              <figcaption>Pass/fail rate — 8-hour shift</figcaption>
+            </figure>
+            <div class="case-cols">
+              <div><h4>Challenge</h4>
+                <p>Production managers had no centralised view of shop floor activity. Shift handovers relied on verbal
+                  briefings; there was no historical trend data to spot process degradation over time.</p></div>
+              <div><h4>Architecture</h4>
+                <p>Lambda ingestion functions publish to an SNS topic. S3 stores raw &amp; aggregated time-series. A React
+                  dashboard polls a lightweight REST API (Node/Express on EC2) and renders live charts. CloudWatch
+                  dashboards feed the alerting layer.</p></div>
+              <div><h4>Results</h4>
+                <ul class="results">
+                  <li>Live visibility across all 3 production shifts</li>
+                  <li>Automated shift-end reports emailed to management</li>
+                  <li>Anomaly detection reduced incident response time by 50%</li>
+                </ul></div>
+              <div><h4>Technologies</h4>
+                <ul class="inline-list">
+                  <li>React</li><li>AWS Lambda</li><li>SNS</li><li>S3</li><li>CloudWatch</li><li>Node.js</li><li>Recharts</li>
+                </ul></div>
+            </div>
+          </article>
+
+          <!-- Assessment (hidden in the original site; kept hidden) -->
+          <!-- <article class="case" role="tabpanel" id="case-assessment" hidden>
+            Employee Assessment Portal — ERPNext · Portal · HR.
+            Challenge: HR ran assessments on paper forms. Scores were manually entered into spreadsheets — slow, error-prone, and impossible to track longitudinally across quarters.
+            Architecture: Custom ERPNext application with a new DocType for assessment templates, configurable scoring criteria, and a web portal for employees to self-assess. Manager dashboards aggregate scores with historical trend charts. Role-based access enforced via Frappe permissions.
+            Technologies: ERPNext, Frappe, Python, Jinja, MariaDB, JavaScript.
+            Results: Fully paperless — 100% digital assessment flow; 3× faster review cycle per employee; Longitudinal performance data now available for HR analytics.
+            Visual: Assessment Scores — Q2 2025: Technical 88%, Leadership 75%, Initiative 92%, Teamwork 83%.
+          </article> -->
+
+          <!-- ERP Customisations -->
+          <article class="case panel" role="tabpanel" id="case-erpcust" aria-labelledby="tab-erpcust" tabindex="0" hidden>
+            <h3>ERPNext Custom Modules &amp; Automations</h3>
+            <figure class="instrument">
+              <ol class="steps">
+                <li><b>Draft</b><span>submitted by requestor</span></li>
+                <li class="is-on"><b>Pending Review</b><span>manager notified</span></li>
+                <li><b>Finance Check</b><span>budget validated</span></li>
+                <li><b>Approved</b><span>PO auto-created</span></li>
+              </ol>
+              <figcaption>Workflow: Purchase Approval</figcaption>
+            </figure>
+            <div class="case-cols">
+              <div><h4>Challenge</h4>
+                <p>Off-the-shelf ERPNext didn’t match the client’s manufacturing workflows — custom approval chains,
+                  industry-specific document formats, and bespoke reporting were all needed before go-live.</p></div>
+              <div><h4>Architecture</h4>
+                <p>Developed custom Frappe apps with new DocTypes, server scripts, and client scripts. Built workflow
+                  states with email/SMS notifications at each transition. Custom print formats using Jinja. Role-based
+                  dashboards for different departments.</p></div>
+              <div><h4>Results</h4>
+                <ul class="results">
+                  <li>8+ custom modules deployed to production</li>
+                  <li>Automated approval workflows across 4 departments</li>
+                  <li>Custom print formats matching industry compliance requirements</li>
+                  <li>Zero custom-core modifications — fully upgrade-safe</li>
+                </ul></div>
+              <div><h4>Technologies</h4>
+                <ul class="inline-list">
+                  <li>ERPNext</li><li>Frappe Framework</li><li>Python</li><li>Jinja2</li><li>JavaScript</li><li>MariaDB</li>
+                </ul></div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- TECH STACK: a spectrum analyzer built from the plain list below -->
+    <section class="section stack scrim-side" id="stack" data-scene="stack" aria-labelledby="stack-title">
+      <header class="section-head rv">
+        <h2 class="h2" id="stack-title">Tech stack</h2>
+        <p class="lede">Skills organised by domain — each one battle-tested in production systems. Point at a bar, or
+          pick a discipline to isolate it.</p>
+      </header>
+      <div class="analyzer panel rv" id="analyzer">
+        <div class="an-top">
+          <p class="an-read" id="an-read" aria-live="polite"></p>
+          <p class="an-legend" aria-hidden="true"><span class="lg-peak"></span>Proficiency</p>
+        </div>
+        <div class="spectrum" id="spectrum"></div>
+      </div>
+
+      <!-- The readable source for the analyzer; screen readers and no-JS visitors get it as a plain list. -->
+      <div class="skill-data" id="skill-data">
+        <section class="skill-group"><h3>ERP / Frappe</h3><ul>
+          <li><span>ERPNext</span> <b>90%</b></li><li><span>Frappe</span> <b>88%</b></li><li><span>Custom Apps</span> <b>85%</b></li><li><span>Workflows</span> <b>82%</b></li></ul></section>
+        <section class="skill-group"><h3>AI / ML</h3><ul>
+          <li><span>OpenAI API</span> <b>85%</b></li><li><span>MCP Protocol</span> <b>80%</b></li><li><span>RAG Systems</span> <b>75%</b></li><li><span>Prompt Eng.</span> <b>82%</b></li></ul></section>
+        <section class="skill-group"><h3>Cloud / DevOps</h3><ul>
+          <li><span>AWS</span> <b>78%</b></li><li><span>Docker</span> <b>75%</b></li><li><span>Lambda</span> <b>80%</b></li><li><span>CloudWatch</span> <b>72%</b></li></ul></section>
+        <section class="skill-group"><h3>Backend</h3><ul>
+          <li><span>Python</span> <b>88%</b></li><li><span>Node.js</span> <b>78%</b></li><li><span>Laravel</span> <b>72%</b></li><li><span>REST APIs</span> <b>85%</b></li></ul></section>
+        <section class="skill-group"><h3>Frontend</h3><ul>
+          <li><span>React</span> <b>78%</b></li><li><span>JavaScript</span> <b>82%</b></li><li><span>HTML/CSS</span> <b>85%</b></li><li><span>Jinja</span> <b>80%</b></li></ul></section>
+        <section class="skill-group"><h3>Databases</h3><ul>
+          <li><span>MySQL</span> <b>85%</b></li><li><span>MariaDB</span> <b>82%</b></li><li><span>PostgreSQL</span> <b>70%</b></li><li><span>Redis</span> <b>65%</b></li></ul></section>
       </div>
     </section>
 
     <!-- AI ENGINEERING -->
-    <section class="ai band" id="ai" aria-labelledby="ai-title">
-      <div class="container split">
+    <section class="section ai scrim-side" id="ai" data-scene="ai" aria-labelledby="ai-title">
+      <div class="split">
         <div>
-          <header class="section-head">
-            <h2 id="ai-title">Building with AI</h2>
-            <p>I don’t just use AI tools — I build the layer that connects them to real business systems.</p>
+          <header class="section-head rv">
+            <h2 class="h2" id="ai-title">Building with AI</h2>
+            <p class="lede">I don’t just use AI tools — I build the layer that connects them to real business systems.</p>
           </header>
-          <div class="prose">
+          <div class="prose rv">
             <p>My focus is on <strong>agentic AI systems</strong> — architectures where language models use tools, take
               actions, and operate within business contexts. This means building MCP servers, designing tool schemas,
               orchestrating multi-step agent workflows, and integrating AI into production ERP and IoT platforms.</p>
@@ -527,182 +420,179 @@
               Assistant handles live queries from real users every day, respects permissions, and operates on
               production data.</p>
           </div>
-          <ul class="capabilities">
+          <ul class="inline-list capabilities rv" aria-label="Capabilities">
             <li>MCP Protocol</li><li>AI Agents</li><li>OpenAI / Gemini</li><li>RAG Systems</li>
             <li>Prompt Engineering</li><li>Tool Calling</li><li>Agent Orchestration</li><li>ERP AI Integration</li>
           </ul>
         </div>
 
-        <figure class="agent" aria-labelledby="agent-cap">
+        <figure class="agent panel rv" id="agent" aria-labelledby="agent-cap">
           <figcaption id="agent-cap">Agent architecture</figcaption>
-          <ol class="agent-flow">
-            <li class="agent-row"><span class="node">User Query</span><span class="link-h" aria-label="to"></span><span class="node">LLM (GPT-4o)</span></li>
-            <li class="agent-row"><span class="node hot">MCP Server</span><span class="link-h both" aria-label="and"></span><span class="node hot">Tool Router</span></li>
-            <li class="agent-row three"><span class="node good">ERPNext API</span><span class="node good">IoT Data</span><span class="node good">Documents</span></li>
-            <li class="agent-row"><span class="node wide">Structured Response → User</span></li>
-          </ol>
+          <div class="agent-map" id="agent-map">
+            <svg class="agent-wires" id="agent-wires" aria-hidden="true"></svg>
+            <span class="node" data-n="q">User Query</span>
+            <span class="node" data-n="llm">LLM (GPT-4o)</span>
+            <span class="node node-key" data-n="mcp">MCP Server</span>
+            <span class="node node-key" data-n="router">Tool Router</span>
+            <span class="node" data-n="erp">ERPNext API</span>
+            <span class="node" data-n="iot">IoT Data</span>
+            <span class="node" data-n="docs">Documents</span>
+            <span class="node node-out" data-n="out">Structured Response → User</span>
+          </div>
         </figure>
       </div>
     </section>
 
-    <!-- ERP -->
-    <section class="erp" id="erp" aria-labelledby="erp-title">
-      <div class="container">
-        <header class="section-head">
-          <h2 id="erp-title">ERPNext / Frappe</h2>
-          <p>Deep expertise in the entire Frappe stack — from DocType design to portal development and workflow
-            automation.</p>
-        </header>
-        <ul class="erp-list">
-          <li><h3>Custom Apps</h3><p>Full Frappe app development — bench setup, DocTypes, server scripts, client scripts.</p></li>
-          <li><h3>Custom DocTypes</h3><p>Bespoke document models that fit your workflows, with field-level validation and links.</p></li>
-          <li><h3>Portal Development</h3><p>Customer and employee-facing web portals built on Frappe’s web framework.</p></li>
-          <li><h3>API Integration</h3><p>REST and webhook integrations connecting ERPNext to external systems and services.</p></li>
-          <li><h3>Workflow Automation</h3><p>Multi-step approval workflows with email/SMS notifications and conditional routing.</p></li>
-          <li><h3>Permission Systems</h3><p>Granular role-based access — field-level, document-level, and user-based permissions.</p></li>
-          <li><h3>Print Formats</h3><p>Jinja-based custom print formats for invoices, orders, and compliance documents.</p></li>
-          <li><h3>Reports &amp; Dashboards</h3><p>Script reports, query reports, and executive dashboards with number cards and charts.</p></li>
-        </ul>
-      </div>
+    <!-- ERP: a spec sheet, one capability per row -->
+    <section class="section erp scrim-full" id="erp" data-scene="erp" aria-labelledby="erp-title">
+      <header class="section-head rv">
+        <h2 class="h2" id="erp-title">ERPNext / Frappe</h2>
+        <p class="lede">Deep expertise in the entire Frappe stack — from DocType design to portal development and
+          workflow automation.</p>
+      </header>
+      <ul class="spec">
+        <li class="rv sweep"><h3>Custom Apps</h3><p>Full Frappe app development — bench setup, DocTypes, server scripts, client scripts.</p></li>
+        <li class="rv sweep"><h3>Custom DocTypes</h3><p>Bespoke document models that fit your workflows, with field-level validation and links.</p></li>
+        <li class="rv sweep"><h3>Portal Development</h3><p>Customer and employee-facing web portals built on Frappe’s web framework.</p></li>
+        <li class="rv sweep"><h3>API Integration</h3><p>REST and webhook integrations connecting ERPNext to external systems and services.</p></li>
+        <li class="rv sweep"><h3>Workflow Automation</h3><p>Multi-step approval workflows with email/SMS notifications and conditional routing.</p></li>
+        <li class="rv sweep"><h3>Permission Systems</h3><p>Granular role-based access — field-level, document-level, and user-based permissions.</p></li>
+        <li class="rv sweep"><h3>Print Formats</h3><p>Jinja-based custom print formats for invoices, orders, and compliance documents.</p></li>
+        <li class="rv sweep"><h3>Reports &amp; Dashboards</h3><p>Script reports, query reports, and executive dashboards with number cards and charts.</p></li>
+      </ul>
     </section>
 
     <!-- INDUSTRIAL -->
-    <section class="industrial band" id="industrial" aria-labelledby="ind-title">
-      <div class="container split">
+    <section class="section industrial scrim-side" id="industrial" data-scene="industrial" aria-labelledby="ind-title">
+      <div class="split">
         <div>
-          <header class="section-head">
-            <h2 id="ind-title">Factory floor to cloud</h2>
-            <p>Building the bridge between physical manufacturing systems and modern software infrastructure.</p>
+          <header class="section-head rv">
+            <h2 class="h2" id="ind-title">Factory floor to cloud</h2>
+            <p class="lede">Building the bridge between physical manufacturing systems and modern software
+              infrastructure.</p>
           </header>
-          <ul class="iot-list">
-            <li>KUKA Welding Robot Integration</li>
-            <li>Telemetry Data Collection Pipelines</li>
-            <li>Production Monitoring Dashboards</li>
-            <li>Real-Time Anomaly Alerting</li>
-            <li>IoT → AWS Cloud Pipelines</li>
-            <li>Automated Shift Reports</li>
-            <li>FTP/SFTP Data Transfer Systems</li>
+          <ul class="rows iot-list rv">
+            <li class="sweep">KUKA Welding Robot Integration</li>
+            <li class="sweep">Telemetry Data Collection Pipelines</li>
+            <li class="sweep">Production Monitoring Dashboards</li>
+            <li class="sweep">Real-Time Anomaly Alerting</li>
+            <li class="sweep">IoT → AWS Cloud Pipelines</li>
+            <li class="sweep">Automated Shift Reports</li>
+            <li class="sweep">FTP/SFTP Data Transfer Systems</li>
           </ul>
         </div>
-        <div class="case-visual floor" data-tilt data-calm>
-          <div class="screen">
-            <div class="floor-head">
-              <span class="screen-title">Production floor — live</span>
-              <span class="status">Active</span>
-            </div>
-            <div class="screen-metrics">
-              <div><span class="num hot">247</span><span class="lbl">welds/hr · Output rate</span></div>
-              <div><span class="num good">24.2</span><span class="lbl">V avg · Arc voltage</span></div>
-              <div><span class="num">98.4</span><span class="lbl">% · Pass rate</span></div>
-            </div>
-            <div class="bars" aria-hidden="true">
-              <i class="hot" style="--h:70"></i><i class="hot" style="--h:80"></i><i class="hot" style="--h:60"></i><i class="good" style="--h:90"></i>
-              <i class="hot" style="--h:75"></i><i class="good" style="--h:85"></i><i class="hot" style="--h:65"></i><i class="good" style="--h:95"></i>
-              <i class="hot" style="--h:55"></i><i class="good" style="--h:88"></i><i class="hot" style="--h:78"></i><i class="good" style="--h:82"></i>
-            </div>
+        <figure class="instrument floor panel rv">
+          <div class="floor-head">
+            <figcaption>Production floor — live</figcaption>
+            <span class="status">Active</span>
           </div>
-        </div>
+          <dl class="readings">
+            <div><dt>Output rate</dt><dd>247 <small>welds/hr</small></dd></div>
+            <div><dt>Arc voltage</dt><dd>24.2 <small>V avg</small></dd></div>
+            <div><dt>Pass rate</dt><dd>98.4 <small>%</small></dd></div>
+          </dl>
+          <div class="scope scope-live" data-values="70,80,60,90,75,85,65,95,55,88,78,82" data-live aria-hidden="true"></div>
+        </figure>
       </div>
     </section>
 
-    <!-- TIMELINE -->
-    <section class="timeline" id="timeline" aria-labelledby="tl-title">
-      <div class="container">
-        <header class="section-head">
-          <h2 id="tl-title">Professional timeline</h2>
-        </header>
-        <ol class="tl">
-          <li>
-            <p class="tl-year">2023</p>
-            <div>
-              <h3>Internship — Software Development</h3>
-              <p class="tl-co">Keepsake Automation</p>
-              <p>Started with Laravel-based web applications and gained hands-on exposure to ERPNext and Frappe
-                Framework. Built first production module for internal use.</p>
-            </div>
-          </li>
-          <li>
-            <p class="tl-year">2024</p>
-            <div>
-              <h3>Junior Software Developer</h3>
-              <p class="tl-co">Keepsake Automation · Ahmedabad</p>
-              <p>Created welding data management platform — architecture, AWS setup, React frontend, and production
-                deployment. Began AWS integration work with S3, Lambda, and CloudWatch. Then started the employee
-                assessment portal and shipped the first wave of manufacturing workflow automations.</p>
-              <p>Went deep on Frappe — complex workflow automation across four departments, portal development.
-                Simultaneously started exploring the MCP protocol and built the first proof-of-concept AI assistant
-                for ERPNext.</p>
-              <p>Leading the AI integration work. The MCP server is in production and used daily. Currently expanding
-                tool coverage to 120+ categories, hardening intent classification, and exploring RAG for unstructured
-                business documents. Also open to new roles in AI-integrated ERP or agentic AI systems.</p>
-            </div>
-          </li>
-        </ol>
-      </div>
+    <!-- TIMELINE: one line, a signal travels down it as you read -->
+    <section class="section timeline scrim-full" id="timeline" data-scene="timeline" aria-labelledby="tl-title">
+      <header class="section-head rv">
+        <h2 class="h2" id="tl-title">Professional timeline</h2>
+      </header>
+      <ol class="tl" id="tl">
+        <li class="rv">
+          <p class="tl-year">2023</p>
+          <div class="tl-body">
+            <h3>Internship — Software Development</h3>
+            <p class="tl-co">Keepsake Automation</p>
+            <p>Started with Laravel-based web applications and gained hands-on exposure to ERPNext and Frappe
+              Framework. Built first production module for internal use.</p>
+          </div>
+        </li>
+        <li class="rv">
+          <p class="tl-year">2024</p>
+          <div class="tl-body">
+            <h3>Junior Software Developer</h3>
+            <p class="tl-co">Keepsake Automation · Ahmedabad</p>
+            <p>Created welding data management platform — architecture, AWS setup, React frontend, and production
+              deployment. Began AWS integration work with S3, Lambda, and CloudWatch. Then started the employee
+              assessment portal and shipped the first wave of manufacturing workflow automations.</p>
+            <p>Went deep on Frappe — complex workflow automation across four departments, portal development.
+              Simultaneously started exploring the MCP protocol and built the first proof-of-concept AI assistant
+              for ERPNext.</p>
+            <p>Leading the AI integration work. The MCP server is in production and used daily. Currently expanding
+              tool coverage to 120+ categories, hardening intent classification, and exploring RAG for unstructured
+              business documents. Also open to new roles in AI-integrated ERP or agentic AI systems.</p>
+          </div>
+        </li>
+      </ol>
     </section>
 
     <!-- WHY -->
-    <section class="why band" id="why" aria-labelledby="why-title">
-      <div class="container">
-        <header class="section-head">
-          <h2 id="why-title">The intersection nobody else occupies</h2>
-          <p>Most developers do one thing well. I sit at the crossroads of four disciplines — and that combination is
-            rare.</p>
-        </header>
-        <ul class="why-list">
-          <li><h3>ERP + AI — together</h3><p>I don’t bolt AI onto an ERP as an afterthought. I design the integration from first principles — tool schemas, permission awareness, and production-grade reliability.</p></li>
-          <li><h3>Industrial automation experience</h3><p>I’ve worked directly with factory floor systems — robot data, telemetry pipelines, shift monitoring. I understand the constraints of operational technology environments.</p></li>
-          <li><h3>Cloud-native mindset</h3><p>AWS isn’t just a hosting layer to me — I design for Lambda, S3, SNS, and CloudWatch from the start, not as a migration afterthought.</p></li>
-          <li><h3>Full stack — actually full</h3><p>I own the entire stack: database schema, backend logic, API design, and frontend UX. No handoff delays, no broken interfaces between layers.</p></li>
-          <li><h3>Production deployments only</h3><p>Every project in my portfolio is live and used by real people. No toy projects, no tutorial rewrites. Real constraints, real scale, real results.</p></li>
-          <li><h3>Business process understanding</h3><p>I’ve spent time inside manufacturing operations. I think in terms of workflows, approvals, and business outcomes — not just code.</p></li>
-        </ul>
-      </div>
+    <section class="section why scrim-full" id="why" data-scene="why" aria-labelledby="why-title">
+      <header class="section-head rv">
+        <h2 class="h2" id="why-title">The intersection nobody else occupies</h2>
+        <p class="lede">Most developers do one thing well. I sit at the crossroads of four disciplines — and that
+          combination is rare.</p>
+      </header>
+      <ul class="why-list">
+        <li class="rv sweep"><h3>ERP + AI — together</h3><p>I don’t bolt AI onto an ERP as an afterthought. I design the integration from first principles — tool schemas, permission awareness, and production-grade reliability.</p></li>
+        <li class="rv sweep"><h3>Industrial automation experience</h3><p>I’ve worked directly with factory floor systems — robot data, telemetry pipelines, shift monitoring. I understand the constraints of operational technology environments.</p></li>
+        <li class="rv sweep"><h3>Cloud-native mindset</h3><p>AWS isn’t just a hosting layer to me — I design for Lambda, S3, SNS, and CloudWatch from the start, not as a migration afterthought.</p></li>
+        <li class="rv sweep"><h3>Full stack — actually full</h3><p>I own the entire stack: database schema, backend logic, API design, and frontend UX. No handoff delays, no broken interfaces between layers.</p></li>
+        <li class="rv sweep"><h3>Production deployments only</h3><p>Every project in my portfolio is live and used by real people. No toy projects, no tutorial rewrites. Real constraints, real scale, real results.</p></li>
+        <li class="rv sweep"><h3>Business process understanding</h3><p>I’ve spent time inside manufacturing operations. I think in terms of workflows, approvals, and business outcomes — not just code.</p></li>
+      </ul>
     </section>
 
     <!-- CONTACT -->
-    <section class="contact" id="contact" aria-labelledby="contact-title">
-      <div class="container split">
+    <section class="section contact scrim-side" id="contact" data-scene="contact" aria-labelledby="contact-title">
+      <div class="split">
         <div>
-          <header class="section-head">
-            <h2 id="contact-title">Let’s build something</h2>
-            <p>Open to full-time roles, freelance projects, and consulting engagements. Particularly interested in
-              ERPNext, AI systems, and industrial automation work.</p>
+          <header class="section-head rv">
+            <h2 class="h2 big" id="contact-title">Let’s build something</h2>
+            <p class="lede">Open to full-time roles, freelance projects, and consulting engagements. Particularly
+              interested in ERPNext, AI systems, and industrial automation work.</p>
           </header>
-          <p class="contact-intro">Whether you’re a startup needing an ERP from scratch, a manufacturer looking to add
+          <p class="contact-intro rv">Whether you’re a startup needing an ERP from scratch, a manufacturer looking to add
             AI to your floor data, or a company wanting to build intelligent workflows — I’d love to hear about it.</p>
-          <ul class="contact-links">
-            <li><a href="mailto:kunalayush30@gmail.com"><svg class="icon" aria-hidden="true"><use href="#i-mail" /></svg>kunalayush30@gmail.com</a></li>
-            <li><a href="https://linkedin.com/in/ayush-kumar-07669930b" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-linkedin" /></svg>linkedin.com/in/ayush-kumar-07669930b</a></li>
-            <li><a href="https://github.com/ayushkr300" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-github" /></svg>github.com/ayushkr300</a></li>
-            <li><a href="https://calendly.com/ayushkumar" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-calendar" /></svg>Schedule a call on Calendly</a></li>
+          <ul class="contact-links rv">
+            <li><a href="mailto:kunalayush30@gmail.com"><span class="cl-left"><b>Email</b><span>kunalayush30@gmail.com</span></span><svg class="icon" aria-hidden="true"><use href="#i-out" /></svg></a></li>
+            <li><a href="https://linkedin.com/in/ayush-kumar-07669930b" target="_blank" rel="noopener"><span class="cl-left"><b>LinkedIn</b><span>linkedin.com/in/ayush-kumar-07669930b</span></span><svg class="icon" aria-hidden="true"><use href="#i-out" /></svg></a></li>
+            <li><a href="https://github.com/ayushkr300" target="_blank" rel="noopener"><span class="cl-left"><b>GitHub</b><span>github.com/ayushkr300</span></span><svg class="icon" aria-hidden="true"><use href="#i-out" /></svg></a></li>
+            <li><a href="https://calendly.com/ayushkumar" target="_blank" rel="noopener"><span class="cl-left"><b>Schedule a call</b><span>Calendly</span></span><svg class="icon" aria-hidden="true"><use href="#i-out" /></svg></a></li>
           </ul>
         </div>
 
-        <div class="form-wrap">
+        <div class="form-wrap panel rv">
           <div id="form-success" class="form-success" hidden>
             <svg class="icon success-icon" aria-hidden="true"><use href="#i-send" /></svg>
             <h3 tabindex="-1">Message successfully delivered</h3>
             <p>Thank you for reaching out. Your inquiry has been received and is now in my queue.</p>
             <p>I typically respond within <strong>24–48 business hours</strong>.</p>
-            <ul class="tags">
+            <ul class="inline-list">
               <li>AI Systems</li><li>ERPNext</li><li>Industrial Automation</li><li>Cloud Solutions</li>
             </ul>
             <p class="muted">Looking forward to discussing your project.</p>
           </div>
 
           <form id="contact-form" novalidate>
-            <div class="field">
-              <label for="cf-name">Name</label>
-              <input type="text" id="cf-name" name="name" autocomplete="name" placeholder="Your name" required
-                aria-describedby="err-name" />
-              <p class="field-error" id="err-name" hidden>Please enter your name.</p>
-            </div>
-            <div class="field">
-              <label for="cf-email">Email</label>
-              <input type="email" id="cf-email" name="email" autocomplete="email" placeholder="you@company.com"
-                required aria-describedby="err-email" />
-              <p class="field-error" id="err-email" hidden>Please enter a valid email address.</p>
+            <h3 class="form-title">Send a message</h3>
+            <div class="field-row">
+              <div class="field">
+                <label for="cf-name">Name</label>
+                <input type="text" id="cf-name" name="name" autocomplete="name" placeholder="Your name" required
+                  aria-describedby="err-name" />
+                <p class="field-error" id="err-name" hidden>Please enter your name.</p>
+              </div>
+              <div class="field">
+                <label for="cf-email">Email</label>
+                <input type="email" id="cf-email" name="email" autocomplete="email" placeholder="you@company.com"
+                  required aria-describedby="err-email" />
+                <p class="field-error" id="err-email" hidden>Please enter a valid email address.</p>
+              </div>
             </div>
             <div class="field">
               <label for="cf-type">Enquiry type</label>
@@ -722,11 +612,15 @@
                 aria-describedby="err-msg"></textarea>
               <p class="field-error" id="err-msg" hidden>Please write a message.</p>
             </div>
+            <canvas class="wave" id="wave" aria-hidden="true"></canvas>
             <p class="form-error" id="form-error" role="alert" hidden>Unable to send your message right now. Please
               try again, or email kunalayush30@gmail.com directly.</p>
-            <button type="submit" class="btn btn-primary btn-block">
-              <svg class="icon" aria-hidden="true"><use href="#i-send" /></svg><span class="btn-label">Send message</span>
-            </button>
+            <div class="form-foot">
+              <p class="form-note">I typically respond within 24–48 business hours.</p>
+              <button type="submit" class="btn btn-primary">
+                <svg class="icon" aria-hidden="true"><use href="#i-send" /></svg><span class="btn-label">Send message</span>
+              </button>
+            </div>
           </form>
         </div>
       </div>
@@ -734,16 +628,14 @@
   </main>
 
   <footer class="footer">
-    <div class="container footer-inner">
-      <a href="#top" class="brand">Ayush Kumar</a>
-      <nav aria-label="Footer">
-        <a href="#work">Work</a>
-        <a href="#cases">Projects</a>
-        <a href="#stack">Stack</a>
-        <a href="#contact">Contact</a>
-      </nav>
-      <p>© 2025 Ayush Kumar · Built with intent</p>
-    </div>
+    <a href="#top" class="brand">Ayush Kumar</a>
+    <nav aria-label="Footer">
+      <a href="#work">Work</a>
+      <a href="#cases">Projects</a>
+      <a href="#stack">Stack</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <p>© 2025 Ayush Kumar · Built with intent</p>
   </footer>
 
   <a href="#top" class="back-top" id="back-top" aria-label="Back to top">
