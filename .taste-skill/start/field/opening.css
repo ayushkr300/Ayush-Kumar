@@ -1,0 +1,115 @@
+/* Face the active record across the collection. */
+.ts-field {
+  box-sizing: border-box;
+  display: grid;
+  isolation: isolate;
+  --space: clamp(min(1.25rem, 6vw), 3.8vw, 6rem);
+  min-block-size: min(96svh, 78vw);
+  padding: var(--space);
+  gap: clamp(.85rem, 1.65vw, 2rem);
+  align-items: center;
+  grid-template-columns: 2fr 3fr 2fr;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas:
+    "title menu menu"
+    "title work work"
+    "other work work";
+}
+.ts-field > * {
+  margin: 0;
+  min-inline-size: 0;
+}
+:where(.ts-field :is(img, video, svg, canvas)) {
+  display: block;
+  max-inline-size: 100%;
+  block-size: auto;
+  object-fit: contain;
+}
+.ts-field > .menu {
+  grid-area: menu;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem 1.35rem;
+  font-size: clamp(1rem, .8rem + .36vw, 1.325rem);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  justify-content: center;
+}
+.ts-field > .title {
+  grid-area: title;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  font-size: clamp(1.9rem, 3.6vw, 5rem);
+  font-weight: 415;
+  letter-spacing: -0.013em;
+  line-height: 1.05;
+  align-self: start;
+}
+.ts-field > .work {
+  grid-area: work;
+  display: grid;
+  align-content: center;
+  align-self: stretch;
+}
+.ts-field > .other {
+  grid-area: other;
+  align-self: end;
+}
+.ts-field > .work :is(img,svg) {
+  inline-size: auto;
+  block-size: auto;
+  max-block-size: 73svh;
+  margin-inline: auto;
+}
+@media not all and (max-width: 760px) {
+  .ts-field > :is(.menu,.context) { min-inline-size: auto; overflow-wrap: break-word; }
+}
+@media (max-width: 760px) {
+  .ts-field {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-areas:
+      "menu"
+      "title"
+      "other"
+      "work";
+    min-block-size: auto;
+  }
+  .ts-field > .menu {
+    justify-content: space-between;
+  }
+  .ts-field > .title {
+    font-size: clamp(1.65rem, 8.3vw, 11rem);
+  }
+  .ts-field > .work :is(img,svg) {
+    inline-size: auto;
+    block-size: auto;
+    max-block-size: 45svh;
+    margin-inline: auto;
+  }
+}
+.ts-field {
+  font-family: "Public Sans", system-ui, sans-serif;
+}
+.ts-field > .title {
+  font-family: "Public Sans", system-ui, sans-serif;
+  font-weight: 630;
+  letter-spacing: normal;
+}
+.ts-field > .menu {
+  font-weight: 500;
+  letter-spacing: normal;
+}
+.ts-field > .menu > :is([rel~=home],[data-ts-home]) {
+  font-size: clamp(1.375rem, 1rem + 1vw, 2.5rem);
+  font-family: "Public Sans", system-ui, sans-serif;
+  font-weight: 680;
+  letter-spacing: normal;
+}
+.ts-field :where(button, input, select, textarea) {
+  font: inherit;
+}
+.ts-field [hidden]:not([hidden="until-found"]) {
+  display: none;
+}

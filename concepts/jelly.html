@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ayush Kumar — Concept · Jelly</title>
+<meta name="color-scheme" content="light">
+<meta name="description" content="Ayush Kumar builds AI-powered ERP and industrial software systems: ERPNext, AI assistants, cloud and factory automation.">
+<link rel="preload" href="../assets/fonts/sniglet-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/bagel-fat-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="jelly.css">
+<script>if (!('WebGLRenderingContext' in window)) document.documentElement.classList.add('no3d');</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="gel-goo"><feGaussianBlur in="SourceGraphic" stdDeviation="8" result="b" /><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -9" /></filter>
+</svg>
+
+<div class="bigword" id="bigword" aria-hidden="true"><span id="bigword-text"></span></div>
+<div class="gl" id="gl" aria-hidden="true"><div class="gl-fallback"></div></div>
+
+<header class="topbar">
+  <nav class="capsule nav-capsule" aria-label="Main">
+    <a class="brand jl" href="#top">Ayush Kumar</a>
+    <div class="nav-links">
+      <a href="#roles" class="jl">What I do</a>
+      <a href="#skills" class="jl">Skills</a>
+      <a href="#work" class="jl">Work</a>
+      <a href="#journey" class="jl">Journey</a>
+    </div>
+    <a class="gbtn gbtn-dark jl" href="#contact">Hire me</a>
+  </nav>
+</header>
+
+<main class="page" id="top">
+  <!-- HERO -->
+  <section class="hero" id="hero" data-theme="0" data-jelly="blob" data-pose="0,-0.33,0.5" data-pose-narrow="0,-0.28,0.44" data-word="Ayush" data-word-y="0.67" aria-labelledby="h1">
+    <div class="hero-top">
+      <h1 id="h1" class="puffy">Building AI‑powered ERP &amp; industrial software&nbsp;systems</h1>
+      <p class="hero-sub" id="who"></p>
+    </div>
+    <div class="hero-stage" aria-hidden="true"></div>
+    <div class="hero-bottom">
+      <p class="hint" aria-hidden="true">Poke it. Pull it. It always comes back together.</p>
+      <div class="capsule capsule-dark cta-bar">
+        <span class="avail"><i></i>Available for freelance &amp; consulting</span>
+        <a class="gbtn gbtn-light jl" href="#contact">Start a project</a>
+        <a class="gbtn gbtn-ghost jl" href="../Ayush_Kumar%202.pdf" download="Ayush_Kumar_Resume.pdf">Resume</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- NUMBERS -->
+  <section class="numbers" data-theme="0" data-jelly="blob" data-pose="0,-0.75,0.5" data-pose-narrow="0,-0.85,0.4" aria-label="In numbers">
+    <dl class="facts" id="facts"></dl>
+  </section>
+
+  <!-- ROLES: pinned; the jelly morphs into each kind of work -->
+  <section class="roles" id="roles" data-theme="1" data-jelly="role" data-pose="0,0.2,0.36" data-pose-narrow="0,0.22,0.34" data-word="role" data-word-y="0.4" aria-labelledby="roles-t">
+    <div class="roles-pin">
+      <header class="roles-head">
+        <h2 class="puffy h2" id="roles-t">What do you need built?</h2>
+        <p class="lede">One engineer across the whole stack. Scroll, or pick one.</p>
+      </header>
+      <div class="roles-stage" aria-hidden="true"></div>
+      <div class="roles-bottom">
+        <div class="capsule role-tabs" role="tablist" aria-label="Kinds of work" id="role-tabs"></div>
+        <div class="jcard role-card" id="role-card" role="tabpanel" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SKILLS -->
+  <section class="section skills" id="skills" data-theme="2" data-jelly="blob" data-pose="1.3,0.74,0.28" data-pose-narrow="0.75,0.86,0.2" aria-labelledby="skills-t">
+    <h2 class="puffy h2 rv" id="skills-t">Skills you can squish</h2>
+    <p class="lede rv">Twenty-four skills, each bubble as big as my proficiency. Drag and fling them, or pick a discipline to pull it together.</p>
+    <div class="chips rv" id="chips" role="group" aria-label="Pick a discipline"></div>
+    <div class="pit rv" id="pit" aria-hidden="true"><div class="pit-goo" id="pit-goo"></div><div class="pit-labels" id="pit-labels"></div></div>
+    <div class="bars" id="bars" aria-live="polite"></div>
+    <p class="daily rv"><strong>Every day:</strong> ERPNext, AWS, Docker, Python, React, MySQL, OpenAI, Node.js, PostgreSQL, Laravel, JavaScript, IoT.</p>
+    <ul class="sr" id="sr-skills"></ul>
+  </section>
+
+  <!-- WORK -->
+  <section class="section work" id="work" data-theme="3" data-jelly="stack" data-pose="-1.3,0.74,0.26" data-pose-narrow="-0.75,0.86,0.2" aria-labelledby="work-t">
+    <h2 class="puffy h2 rv" id="work-t">What I’ve built</h2>
+    <p class="lede rv">Real systems deployed in production. Each one solves a specific business problem.</p>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <!-- JOURNEY -->
+  <section class="section journey" id="journey" data-theme="4" data-jelly="gear" data-pose="1.28,0.5,0.3" data-pose-narrow="0.75,0.86,0.2" aria-labelledby="journey-t">
+    <h2 class="puffy h2 rv" id="journey-t">How I got here</h2>
+    <ol class="tl">
+      <li class="rv">
+        <p class="year jl">2023</p>
+        <div class="jcard">
+          <h3>Internship — Software Development</h3>
+          <p class="co">Keepsake Automation</p>
+          <p>Started with Laravel-based web applications and gained hands-on exposure to ERPNext and Frappe Framework. Built first production module for internal use.</p>
+        </div>
+      </li>
+      <li class="rv">
+        <p class="year jl">2024</p>
+        <div class="jcard">
+          <h3>Junior Software Developer</h3>
+          <p class="co">Keepsake Automation · Ahmedabad</p>
+          <p>Created welding data management platform — architecture, AWS setup, React frontend, and production deployment. Began AWS integration work with S3, Lambda, and CloudWatch. Then started the employee assessment portal and shipped the first wave of manufacturing workflow automations.</p>
+          <p>Went deep on Frappe — complex workflow automation across four departments, portal development. Simultaneously started exploring the MCP protocol and built the first proof-of-concept AI assistant for ERPNext.</p>
+          <p>Leading the AI integration work. The MCP server is in production and used daily. Currently expanding tool coverage to 120+ categories, hardening intent classification, and exploring RAG for unstructured business documents. Also open to new roles in AI-integrated ERP or agentic AI systems.</p>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <!-- WHY -->
+  <section class="section why" id="why" data-theme="5" data-jelly="cloud" data-pose="-1.28,0.62,0.28" data-pose-narrow="-0.75,0.86,0.2" aria-labelledby="why-t">
+    <h2 class="puffy h2 rv" id="why-t">The intersection nobody else occupies</h2>
+    <ul class="why-grid">
+      <li class="jcard rv"><i class="dot"></i><h3>ERP + AI — together</h3><p>I don’t bolt AI onto an ERP as an afterthought. I design the integration from first principles — tool schemas, permission awareness, and production-grade reliability.</p></li>
+      <li class="jcard rv"><i class="dot"></i><h3>Industrial automation experience</h3><p>I’ve worked directly with factory floor systems — robot data, telemetry pipelines, shift monitoring. I understand the constraints of operational technology environments.</p></li>
+      <li class="jcard rv"><i class="dot"></i><h3>Cloud-native mindset</h3><p>AWS isn’t just a hosting layer to me — I design for Lambda, S3, SNS, and CloudWatch from the start, not as a migration afterthought.</p></li>
+      <li class="jcard rv"><i class="dot"></i><h3>Full stack — actually full</h3><p>I own the entire stack: database schema, backend logic, API design, and frontend UX. No handoff delays, no broken interfaces between layers.</p></li>
+      <li class="jcard rv"><i class="dot"></i><h3>Production deployments only</h3><p>Every project in my portfolio is live and used by real people. No toy projects, no tutorial rewrites. Real constraints, real scale, real results.</p></li>
+      <li class="jcard rv"><i class="dot"></i><h3>Business process understanding</h3><p>I’ve spent time inside manufacturing operations. I think in terms of workflows, approvals, and business outcomes — not just code.</p></li>
+    </ul>
+  </section>
+
+  <!-- CONTACT -->
+  <section class="contact" id="contact" data-theme="6" data-jelly="blob" data-pose="0,0.42,0.42" data-pose-narrow="0,0.56,0.3" data-word="Hello" data-word-y="0.29" aria-labelledby="contact-t">
+    <div class="contact-stage" aria-hidden="true"></div>
+    <h2 class="puffy contact-title" id="contact-t">Let’s build something</h2>
+    <p class="lede">Open to full-time roles, freelance projects, and consulting engagements. Particularly interested in ERPNext, AI systems, and industrial automation work.</p>
+    <div class="capsule mail-capsule">
+      <a href="mailto:kunalayush30@gmail.com" class="mail-link">kunalayush30@gmail.com</a>
+      <button type="button" class="gbtn gbtn-dark jl" id="copy">Copy email</button>
+    </div>
+    <div class="contact-links">
+      <a class="gbtn gbtn-light jl" href="https://calendly.com/ayushkumar" target="_blank" rel="noopener">Schedule a call</a>
+      <a class="gbtn gbtn-light jl" href="https://linkedin.com/in/ayush-kumar-07669930b" target="_blank" rel="noopener">LinkedIn</a>
+      <a class="gbtn gbtn-light jl" href="https://github.com/ayushkr300" target="_blank" rel="noopener">GitHub</a>
+      <a class="gbtn gbtn-light jl" href="../Ayush_Kumar%202.pdf" download="Ayush_Kumar_Resume.pdf">Download resume</a>
+    </div>
+  </section>
+</main>
+
+<footer class="jfoot"><span>© Ayush Kumar</span><a href="index.html">← Back to concepts</a></footer>
+<div class="toast capsule capsule-dark" id="toast" role="status" aria-live="polite"></div>
+<div class="cursor" id="cursor" aria-hidden="true"></div>
+
+<script type="module" src="jelly.js"></script>
+</body>
+</html>

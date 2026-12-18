@@ -1,371 +1,537 @@
-/* ── CURSOR GLOW ── */
-const glow = document.getElementById("cursor-glow");
-document.addEventListener("mousemove", (e) => {
-  glow.style.left = e.clientX + "px";
-  glow.style.top = e.clientY + "px";
-});
+/* ==========================================================================
+   Page behaviour. Plain modules, no framework.
+   ========================================================================== */
+const $ = (s, root = document) => root.querySelector(s);
+const $$ = (s, root = document) => [...root.querySelectorAll(s)];
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const wide = matchMedia("(min-width: 900px)");
 
-/* ── READING PROGRESS ── */
-const bar = document.getElementById("progress-bar");
-window.addEventListener("scroll", () => {
-  const doc = document.documentElement;
-  const pct = (doc.scrollTop / (doc.scrollHeight - doc.clientHeight)) * 100;
-  bar.style.width = pct + "%";
-});
+const RESUME = { href: "Ayush_Kumar%202.pdf", name: "Ayush_Kumar_Resume.pdf" };
+const LINKS = {
+  email: "mailto:kunalayush30@gmail.com",
+  linkedin: "https://linkedin.com/in/ayush-kumar-07669930b",
+  github: "https://github.com/ayushkr300",
+  calendly: "https://calendly.com/ayushkumar",
+};
 
-/* ── THEME TOGGLE ── */
-const themeBtn = document.getElementById("theme-toggle");
+/* ---------- Theme ---------- */
+const themeBtn = $("#theme-toggle");
+let map = null;
+function syncThemeButton() {
+  const dark = document.documentElement.dataset.theme === "dark";
+  themeBtn.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+}
 themeBtn.addEventListener("click", () => {
-  const html = document.documentElement;
-  const isDark = html.getAttribute("data-theme") === "dark";
-  html.setAttribute("data-theme", isDark ? "light" : "dark");
-  themeBtn.innerHTML = isDark
-    ? '<i class="fa fa-sun"></i>'
-    : '<i class="fa fa-moon"></i>';
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem("theme", next); } catch (e) { /* private mode */ }
+  syncThemeButton();
+  map?.applyTheme();
 });
+syncThemeButton();
 
-/* ── MOBILE NAV ── */
-const hamburger = document.getElementById("hamburger");
-const mobileNav = document.getElementById("mobile-nav");
-hamburger.addEventListener("click", () => mobileNav.classList.toggle("open"));
-function closeMobileNav() {
-  mobileNav.classList.remove("open");
+/* ---------- Nav: border on scroll, current section, mobile menu ---------- */
+const nav = $("#nav");
+const topSentinel = document.createElement("div");
+topSentinel.style.cssText = "position:absolute;top:0;height:1px;width:1px";
+document.body.prepend(topSentinel);
+new IntersectionObserver(([e]) => nav.classList.toggle("is-scrolled", !e.isIntersecting)).observe(topSentinel);
+
+const navLinks = $$(".nav-links a");
+const sectionIds = navLinks.map((a) => a.getAttribute("href").slice(1));
+const sectionObserver = new IntersectionObserver(
+  (entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      for (const a of navLinks) {
+        if (a.getAttribute("href") === `#${e.target.id}`) a.setAttribute("aria-current", "true");
+        else a.removeAttribute("aria-current");
+      }
+    }
+  },
+  { rootMargin: "-45% 0px -50% 0px" },
+);
+sectionIds.forEach((id) => { const el = document.getElementById(id); if (el) sectionObserver.observe(el); });
+
+const menuBtn = $("#menu-btn");
+const mobileMenu = $("#mobile-menu");
+function setMenu(open) {
+  menuBtn.setAttribute("aria-expanded", String(open));
+  menuBtn.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+  mobileMenu.hidden = !open;
+}
+menuBtn.addEventListener("click", () => setMenu(menuBtn.getAttribute("aria-expanded") !== "true"));
+mobileMenu.addEventListener("click", (e) => { if (e.target.closest("a")) setMenu(false); });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !mobileMenu.hidden) { setMenu(false); menuBtn.focus(); }
+});
+matchMedia("(min-width: 1081px)").addEventListener("change", (e) => e.matches && setMenu(false));
+
+/* ---------- Back to top ---------- */
+const backTop = $("#back-top");
+new IntersectionObserver(([e]) => backTop.classList.toggle("is-visible", !e.isIntersecting && e.boundingClientRect.top < 0))
+  .observe($(".hero"));
+
+/* ==========================================================================
+   System map: one active project shared by the map, caption, chips and list
+   ========================================================================== */
+const stage = $("#stage");
+const stage3d = $("#stage-3d");
+const captionTitle = $("#stage-caption-title");
+const captionRoute = $("#stage-caption-route");
+const caption = $(".stage-caption");
+const hint = $("#stage-hint");
+const chips = $$("[data-select]");
+const projects = $$(".project[data-project]");
+const flatNodes = $$(".stage-flat [data-node]");
+let ROUTES = null;
+let NODES = null;
+let activeId = null;
+
+const OVERVIEW = {
+  title: "The systems behind my work",
+  route: "From the factory floor to the cloud. Pick a project to trace its route.",
+};
+
+function renderCaption(id) {
+  const apply = () => {
+    if (!id || !ROUTES) {
+      const article = id && $(`.project[data-project="${id}"]`);
+      captionTitle.textContent = article ? $("h3", article).textContent : OVERVIEW.title;
+      captionRoute.textContent = article ? $(".route", article).textContent : OVERVIEW.route;
+      return;
+    }
+    const r = ROUTES[id];
+    captionTitle.textContent = r.title;
+    captionRoute.replaceChildren();
+    r.path.forEach((n, i) => {
+      if (i) {
+        const s = document.createElement("span");
+        s.className = "sep";
+        s.textContent = "→";
+        s.setAttribute("aria-label", "to");
+        captionRoute.append(" ", s, " ");
+      }
+      const h = document.createElement("span");
+      h.className = "hop";
+      h.textContent = NODES[n].label;
+      captionRoute.append(h);
+    });
+    if (r.note) captionRoute.append(document.createTextNode(`. ${r.note}.`));
+  };
+  if (reducedMotion.matches) return apply();
+  // Blur bridges the two states so the swap reads as one change.
+  caption.classList.add("is-swapping");
+  clearTimeout(renderCaption.t);
+  renderCaption.t = setTimeout(() => { apply(); caption.classList.remove("is-swapping"); }, 160);
 }
 
-/* ── BACK TO TOP ── */
-const backTop = document.getElementById("back-top");
-window.addEventListener("scroll", () => {
-  backTop.classList.toggle("visible", window.scrollY > 400);
-});
-backTop.addEventListener("click", () =>
-  window.scrollTo({ top: 0, behavior: "smooth" }),
-);
+function routeNodes(id) {
+  if (!id || !ROUTES) return new Set();
+  const r = ROUTES[id];
+  return new Set([...r.path, ...(r.extra || []).flat()]);
+}
 
-/* ── SCROLL ANIMATIONS ── */
-const fadeEls = document.querySelectorAll(".fade-in,.fade-in-l,.fade-in-r");
-const obs = new IntersectionObserver(
+function setActive(id) {
+  if (id === activeId) return;
+  activeId = id;
+  stage.dataset.state = id ? "route" : "overview";
+  chips.forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.select === id)));
+  projects.forEach((p) => p.classList.toggle("is-active", p.dataset.project === id));
+  const on = routeNodes(id);
+  flatNodes.forEach((li) => li.classList.toggle("is-on", on.has(li.dataset.node)));
+  map?.setActive(id);
+  renderCaption(id);
+}
+
+/* Scrolling the list beside the pinned map drives the active project (desktop). */
+const visibleProjects = new Map();
+const projectObserver = new IntersectionObserver(
   (entries) => {
-    entries.forEach((e) => {
-      if (e.isIntersecting) {
-        e.target.classList.add("visible");
-      }
-    });
+    if (!wide.matches) return;
+    for (const e of entries) {
+      if (e.isIntersecting) visibleProjects.set(e.target, e.target);
+      else visibleProjects.delete(e.target);
+    }
+    const first = [...visibleProjects.keys()][0];
+    if (first) setActive(first.dataset.project);
+    else if (projects[0].getBoundingClientRect().top > innerHeight / 2) setActive(null);
   },
-  { threshold: 0.1, rootMargin: "0px 0px -40px 0px" },
+  { rootMargin: "-48% 0px -48% 0px" },
 );
-fadeEls.forEach((el) => obs.observe(el));
+projects.forEach((p) => projectObserver.observe(p));
 
-/* ── COUNTER ANIMATION ── */
-const counters = document.querySelectorAll(".count");
-const counterObs = new IntersectionObserver(
-  (entries) => {
-    entries.forEach((entry) => {
-      if (!entry.isIntersecting) return;
-      const el = entry.target;
-      const target = +el.dataset.target;
-      let current = 0;
-      const step = target / 40;
-      const timer = setInterval(() => {
-        current += step;
-        if (current >= target) {
-          el.textContent = target;
-          clearInterval(timer);
-          return;
-        }
-        el.textContent = Math.floor(current);
-      }, 40);
-      counterObs.unobserve(el);
-    });
-  },
-  { threshold: 0.5 },
-);
-counters.forEach((c) => counterObs.observe(c));
-
-/* ── SKILL BAR ANIMATION ── */
-const skillBars = document.querySelectorAll(".skill-bar");
-const barObs = new IntersectionObserver(
-  (entries) => {
-    entries.forEach((e) => {
-      if (e.isIntersecting) {
-        e.target.style.width = e.target.dataset.w + "%";
-        barObs.unobserve(e.target);
-      }
-    });
-  },
-  { threshold: 0.1 },
-);
-skillBars.forEach((b) => barObs.observe(b));
-
-/* ── CASE STUDY TABS ── */
-document.querySelectorAll(".tab-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document
-      .querySelectorAll(".tab-btn")
-      .forEach((b) => b.classList.remove("active"));
-    document
-      .querySelectorAll(".case-panel")
-      .forEach((p) => p.classList.remove("active"));
-    btn.classList.add("active");
-    const panel = document.getElementById("tab-" + btn.dataset.tab);
-    if (panel) panel.classList.add("active");
+chips.forEach((chip) => {
+  chip.addEventListener("click", (e) => {
+    e.preventDefault();
+    const id = chip.dataset.select;
+    if (wide.matches) {
+      // The map stays pinned; bring the project's write-up beside it.
+      const target = document.getElementById(`p-${id}`);
+      target.scrollIntoView({ behavior: reducedMotion.matches ? "auto" : "smooth", block: "center" });
+      setActive(id);
+    } else {
+      setActive(activeId === id ? null : id);
+    }
+  });
+  chip.addEventListener("keydown", (e) => {
+    if (e.key === " ") { e.preventDefault(); chip.click(); }
   });
 });
 
-/* ── COMMAND PALETTE ── */
-const cmdOverlay = document.getElementById("cmd-overlay");
-const cmdInput = document.getElementById("cmd-input");
-const cmdResults = document.getElementById("cmd-results");
+/* Load the 3D map after first paint, only near the screen, never on Save-Data. */
+function shouldUse3D() {
+  if (navigator.connection?.saveData) return false;
+  const probe = document.createElement("canvas");
+  return !!(probe.getContext("webgl2") || probe.getContext("webgl"));
+}
+async function mountMap() {
+  try {
+    const mod = await import("./system-map.js");
+    ROUTES = mod.ROUTES;
+    NODES = mod.NODES;
+    map = mod.createSystemMap(stage3d, { reducedMotion: reducedMotion.matches });
+    stage.classList.add("is-3d");
+    if (matchMedia("(pointer: fine)").matches) hint.hidden = false;
+    const current = activeId;
+    activeId = undefined;
+    setActive(current ?? null);
+  } catch (err) {
+    // The flat layered map stays: same information, no WebGL.
+    console.warn("System map fell back to the flat view:", err);
+  }
+}
+if (shouldUse3D()) {
+  const start = () => {
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      mountMap();
+    }, { rootMargin: "300px" });
+    io.observe(stage);
+  };
+  if ("requestIdleCallback" in window) requestIdleCallback(start, { timeout: 1200 });
+  else setTimeout(start, 200);
+}
 
-const cmds = [
-  { label: "About — Hero", icon: "fa-home", href: "#home", cat: "Navigation" },
-  {
-    label: "Work — Impact Section",
-    icon: "fa-briefcase",
-    href: "#impact",
-    cat: "Navigation",
+/* ==========================================================================
+   Case study tabs (WAI-ARIA tabs, arrow keys, sliding indicator)
+   ========================================================================== */
+const tabs = $$(".tab");
+const indicator = $(".tab-indicator");
+const tabList = $(".tabs");
+
+function moveIndicator(tab, instant) {
+  if (!indicator || !tab) return;
+  if (instant) indicator.style.transition = "none";
+  indicator.style.width = `${tab.offsetWidth}px`;
+  indicator.style.transform = `translateX(${tab.offsetLeft}px)`;
+  if (instant) { indicator.offsetWidth; indicator.style.transition = ""; }
+}
+
+function selectTab(tab, { focus = false } = {}) {
+  if (!tab) return;
+  for (const t of tabs) {
+    const on = t === tab;
+    t.setAttribute("aria-selected", String(on));
+    t.tabIndex = on ? 0 : -1;
+    const panel = document.getElementById(t.getAttribute("aria-controls"));
+    if (on && panel.hidden) {
+      panel.hidden = false;
+      if (!reducedMotion.matches) {
+        panel.classList.remove("is-entering");
+        void panel.offsetWidth;
+        panel.classList.add("is-entering");
+      }
+      $$(".bars", panel).forEach((b) => revealObserver.observe(b));
+    } else if (!on) {
+      panel.hidden = true;
+    }
+  }
+  moveIndicator(tab);
+  tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+  if (focus) tab.focus();
+}
+
+tabs.forEach((tab, i) => {
+  tab.addEventListener("click", () => selectTab(tab));
+  tab.addEventListener("keydown", (e) => {
+    let next = null;
+    if (e.key === "ArrowRight") next = tabs[(i + 1) % tabs.length];
+    if (e.key === "ArrowLeft") next = tabs[(i - 1 + tabs.length) % tabs.length];
+    if (e.key === "Home") next = tabs[0];
+    if (e.key === "End") next = tabs[tabs.length - 1];
+    if (next) { e.preventDefault(); selectTab(next, { focus: true }); }
+  });
+});
+new ResizeObserver(() => moveIndicator($('.tab[aria-selected="true"]'), true)).observe(tabList);
+document.fonts?.ready.then(() => moveIndicator($('.tab[aria-selected="true"]'), true));
+
+function openCase(id) {
+  const tab = document.getElementById(`tab-${id}`);
+  if (!tab) return;
+  selectTab(tab);
+  $("#cases").scrollIntoView({ behavior: reducedMotion.matches ? "auto" : "smooth" });
+  history.replaceState(null, "", `#case-${id}`);
+}
+$$("[data-case]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); openCase(a.dataset.case); }));
+if (location.hash.startsWith("#case-")) {
+  const id = location.hash.slice(6);
+  const tab = document.getElementById(`tab-${id}`);
+  if (tab) selectTab(tab);
+}
+
+/* ==========================================================================
+   One-time reveals for charts and skill bars (content is never hidden)
+   ========================================================================== */
+const revealObserver = new IntersectionObserver(
+  (entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      e.target.classList.add("is-in");
+      revealObserver.unobserve(e.target);
+    }
   },
-  {
-    label: "Case Studies",
-    icon: "fa-folder-open",
-    href: "#cases",
-    cat: "Navigation",
-  },
-  {
-    label: "Tech Stack",
-    icon: "fa-layer-group",
-    href: "#stack",
-    cat: "Navigation",
-  },
-  { label: "AI Engineering", icon: "fa-robot", href: "#ai", cat: "Navigation" },
-  { label: "ERP / Frappe", icon: "fa-leaf", href: "#erp", cat: "Navigation" },
-  {
-    label: "Industrial Automation",
-    icon: "fa-industry",
-    href: "#industrial",
-    cat: "Navigation",
-  },
-  {
-    label: "Journey / Timeline",
-    icon: "fa-timeline",
-    href: "#timeline",
-    cat: "Navigation",
-  },
-  { label: "Why Hire Me", icon: "fa-star", href: "#why", cat: "Navigation" },
-  {
-    label: "Contact",
-    icon: "fa-envelope",
-    href: "#contact",
-    cat: "Navigation",
-  },
-  {
-    label: "Download Resume",
-    icon: "fa-download",
-    action: "resume",
-    cat: "Actions",
-  },
-  {
-    label: "Schedule a Call",
-    icon: "fa-calendar",
-    href: "https://calendly.com/ayushkumar",
-    ext: true,
-    cat: "Actions",
-  },
-  {
-    label: "GitHub",
-    icon: "fab fa-github",
-    href: "https://github.com/ayushkumar",
-    ext: true,
-    cat: "Links",
-  },
-  {
-    label: "LinkedIn",
-    icon: "fab fa-linkedin",
-    href: "https://linkedin.com/in/ayushkumar",
-    ext: true,
-    cat: "Links",
-  },
+  { threshold: 0.25 },
+);
+$$(".bars, .skills").forEach((el) => revealObserver.observe(el));
+
+/* ==========================================================================
+   Tilt: case screens lean toward the pointer (fine pointers only)
+   ========================================================================== */
+if (matchMedia("(hover: hover) and (pointer: fine)").matches && !reducedMotion.matches) {
+  $$("[data-tilt]").forEach((wrap) => {
+    const screen = $(".screen", wrap);
+    let raf = 0;
+    const cur = { x: 0, y: 0 };
+    const goal = { x: 0, y: 0 };
+    const tick = () => {
+      cur.x += (goal.x - cur.x) * 0.14;
+      cur.y += (goal.y - cur.y) * 0.14;
+      screen.style.transform = `rotateX(${cur.y.toFixed(2)}deg) rotateY(${cur.x.toFixed(2)}deg)`;
+      raf = Math.abs(goal.x - cur.x) + Math.abs(goal.y - cur.y) > 0.01 ? requestAnimationFrame(tick) : 0;
+    };
+    wrap.addEventListener("pointermove", (e) => {
+      const r = wrap.getBoundingClientRect();
+      goal.x = ((e.clientX - r.left) / r.width - 0.5) * 7;
+      goal.y = -((e.clientY - r.top) / r.height - 0.5) * 5;
+      if (!raf) raf = requestAnimationFrame(tick);
+    });
+    wrap.addEventListener("pointerleave", () => {
+      goal.x = 0; goal.y = 0;
+      if (!raf) raf = requestAnimationFrame(tick);
+    });
+  });
+}
+
+/* ==========================================================================
+   Command palette — instant, keyboard-first
+   ========================================================================== */
+const cmd = $("#cmd");
+const cmdInput = $("#cmd-input");
+const cmdResults = $("#cmd-results");
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+$("#cmd-kbd").textContent = isMac ? "⌘K" : "Ctrl K";
+
+const COMMANDS = [
+  { label: "About", hint: "Top", cat: "Navigation", href: "#top" },
+  { label: "Work — what I’ve built", cat: "Navigation", href: "#work" },
+  { label: "Case studies", cat: "Navigation", href: "#cases" },
+  { label: "Tech stack", cat: "Navigation", href: "#stack" },
+  { label: "AI engineering", cat: "Navigation", href: "#ai" },
+  { label: "ERP / Frappe", cat: "Navigation", href: "#erp" },
+  { label: "Industrial automation", cat: "Navigation", href: "#industrial" },
+  { label: "Journey / timeline", cat: "Navigation", href: "#timeline" },
+  { label: "Why hire me", cat: "Navigation", href: "#why" },
+  { label: "Contact", cat: "Navigation", href: "#contact" },
+  ...Object.entries({
+    welddb: "Welding Data Management Platform",
+    aiasst: "AI Assistant for ERPNext",
+    dashboard: "Real-Time Telemetry Dashboard",
+    assessment: "Employee Assessment Portal",
+    workflow: "Manufacturing Workflow Automation",
+    mcp: "MCP Server & Agent Integrations",
+  }).map(([id, label]) => ({ label, cat: "Projects", project: id })),
+  { label: "Download resume", cat: "Actions", action: "resume" },
+  { label: "Schedule a call", hint: "Calendly", cat: "Actions", href: LINKS.calendly, ext: true },
+  { label: "Email", hint: "kunalayush30@gmail.com", cat: "Links", href: LINKS.email, ext: true },
+  { label: "GitHub", hint: "ayushkr300", cat: "Links", href: LINKS.github, ext: true },
+  { label: "LinkedIn", cat: "Links", href: LINKS.linkedin, ext: true },
 ];
+let cmdItems = [];
+let cmdIndex = 0;
 
-function renderCmds(query) {
-  const filtered = query
-    ? cmds.filter((c) => c.label.toLowerCase().includes(query.toLowerCase()))
-    : cmds;
-  if (!filtered.length) {
-    cmdResults.innerHTML =
-      '<div class="cmd-item" style="color:var(--muted);justify-content:center">No results</div>';
+function renderCmds(q) {
+  const query = q.trim().toLowerCase();
+  const list = query
+    ? COMMANDS.filter((c) => `${c.label} ${c.hint || ""} ${c.cat}`.toLowerCase().includes(query))
+    : COMMANDS;
+  cmdResults.replaceChildren();
+  cmdItems = [];
+  cmdIndex = 0;
+  if (!list.length) {
+    const p = document.createElement("p");
+    p.className = "cmd-empty";
+    p.textContent = `Nothing matches “${q}”. Try “ERP”, “AI” or “contact”.`;
+    cmdResults.append(p);
+    cmdInput.removeAttribute("aria-activedescendant");
     return;
   }
-
-  const grouped = {};
-  filtered.forEach((c) => {
-    if (!grouped[c.cat]) grouped[c.cat] = [];
-    grouped[c.cat].push(c);
+  let lastCat = "";
+  list.forEach((c, i) => {
+    if (c.cat !== lastCat) {
+      const h = document.createElement("div");
+      h.className = "cmd-section";
+      h.setAttribute("role", "presentation");
+      h.textContent = c.cat;
+      cmdResults.append(h);
+      lastCat = c.cat;
+    }
+    const item = document.createElement("div");
+    item.className = "cmd-item";
+    item.id = `cmd-opt-${i}`;
+    item.setAttribute("role", "option");
+    item.textContent = c.label;
+    if (c.hint) {
+      const s = document.createElement("small");
+      s.textContent = c.hint;
+      item.append(s);
+    }
+    item.addEventListener("click", () => runCmd(c));
+    item.addEventListener("pointermove", () => highlight(i));
+    cmdResults.append(item);
+    cmdItems.push({ el: item, c });
   });
-
-  cmdResults.innerHTML = Object.entries(grouped)
-    .map(
-      ([cat, items]) =>
-        `<div class="cmd-section">${cat}</div>` +
-        items
-          .map(
-            (c) =>
-              `<div class="cmd-item" data-href="${c.href || ""}" data-action="${c.action || ""}" data-ext="${c.ext || ""}">
-        <i class="fa ${c.icon}"></i>${c.label}
-      </div>`,
-          )
-          .join(""),
-    )
-    .join("");
-
-  cmdResults.querySelectorAll(".cmd-item").forEach((item) => {
-    item.addEventListener("click", () => {
-      const href = item.dataset.href;
-      const action = item.dataset.action;
-      if (action === "resume") downloadResume();
-      else if (item.dataset.ext === "true") window.open(href, "_blank");
-      else if (href) {
-        document.querySelector(href)?.scrollIntoView({ behavior: "smooth" });
-      }
-      closeCmdPalette();
-    });
-  });
+  highlight(0);
 }
-
-function openCmdPalette() {
-  cmdOverlay.classList.add("open");
+function highlight(i) {
+  cmdIndex = i;
+  cmdItems.forEach((it, j) => it.el.setAttribute("aria-selected", String(j === i)));
+  const el = cmdItems[i]?.el;
+  if (el) { cmdInput.setAttribute("aria-activedescendant", el.id); el.scrollIntoView({ block: "nearest" }); }
+}
+function runCmd(c) {
+  cmd.close();
+  if (c.action === "resume") return downloadResume();
+  if (c.ext) return c.href.startsWith("mailto:") ? (location.href = c.href) : window.open(c.href, "_blank", "noopener");
+  if (c.project) {
+    const el = document.getElementById(`p-${c.project}`);
+    el.scrollIntoView({ behavior: reducedMotion.matches ? "auto" : "smooth", block: "center" });
+    setActive(c.project);
+    return;
+  }
+  document.querySelector(c.href)?.scrollIntoView({ behavior: reducedMotion.matches ? "auto" : "smooth" });
+}
+function openCmd() {
+  if (cmd.open) return;
   cmdInput.value = "";
   renderCmds("");
+  cmd.showModal();
   cmdInput.focus();
 }
-function closeCmdPalette() {
-  cmdOverlay.classList.remove("open");
-}
-
-document.getElementById("open-cmd").addEventListener("click", openCmdPalette);
-cmdOverlay.addEventListener("click", (e) => {
-  if (e.target === cmdOverlay) closeCmdPalette();
-});
+$("#open-cmd").addEventListener("click", openCmd);
 cmdInput.addEventListener("input", () => renderCmds(cmdInput.value));
+cmdInput.addEventListener("keydown", (e) => {
+  if (!cmdItems.length) return;
+  if (e.key === "ArrowDown") { e.preventDefault(); highlight((cmdIndex + 1) % cmdItems.length); }
+  if (e.key === "ArrowUp") { e.preventDefault(); highlight((cmdIndex - 1 + cmdItems.length) % cmdItems.length); }
+  if (e.key === "Enter") { e.preventDefault(); runCmd(cmdItems[cmdIndex].c); }
+});
+cmd.addEventListener("click", (e) => { if (e.target === cmd) cmd.close(); });
 document.addEventListener("keydown", (e) => {
-  if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
     e.preventDefault();
-    openCmdPalette();
+    cmd.open ? cmd.close() : openCmd();
   }
-  if (e.key === "Escape") closeCmdPalette();
 });
 
-/* ── CONTACT FORM ── */
-const contactForm = document.getElementById("contact-form");
-
-if (contactForm) {
-  contactForm.addEventListener("submit", async function (e) {
-    e.preventDefault();
-
-    let valid = true;
-
-    const name = document.getElementById("cf-name");
-    const email = document.getElementById("cf-email");
-    const msg = document.getElementById("cf-msg");
-
-    document.querySelectorAll(".form-error").forEach((el) => {
-      el.style.display = "none";
-    });
-
-    // Validation
-    if (!name.value.trim()) {
-      document.getElementById("err-name").style.display = "block";
-      valid = false;
-    }
-
-    if (!email.value.match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)) {
-      document.getElementById("err-email").style.display = "block";
-      valid = false;
-    }
-
-    if (!msg.value.trim()) {
-      document.getElementById("err-msg").style.display = "block";
-      valid = false;
-    }
-
-    if (!valid) return;
-
-    // Loading State
-    const submitBtn = this.querySelector('button[type="submit"]');
-
-    const originalText = submitBtn.innerHTML;
-    submitBtn.disabled = true;
-    submitBtn.innerHTML = "Sending...";
-
-    try {
-      await emailjs.send(
-        "service_64j4on4",
-        "template_8sqjxyo",
-        {
-          to_email: "kunalayush30@gmail.com",
-          from_name: name.value,
-          from_email: email.value,
-          message: msg.value,
-          reply_to: email.value,
-        }
-      );
-
-      this.reset();
-
-      this.style.display = "none";
-
-      const success = document.getElementById("form-success");
-
-      if (success) {
-        success.style.display = "block";
-      } else {
-        alert("Message sent successfully!");
-      }
-
-    } catch (error) {
-      console.error("Email Error:", error);
-
-      alert(
-        "Unable to send message right now. Please try again later."
-      );
-    } finally {
-      submitBtn.disabled = false;
-      submitBtn.innerHTML = originalText;
-    }
-  });
-}
-
-/* ── RESUME DOWNLOAD ── */
+/* ---------- Resume ---------- */
 function downloadResume() {
-  const link = document.createElement("a");
-
-  // Path to your PDF file
-  link.href = "./Ayush_Kumar 2.pdf";
-  // File name users will see when downloading
-  link.download = "Ayush_Kumar_Resume.pdf";
-
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  const a = document.createElement("a");
+  a.href = RESUME.href;
+  a.download = RESUME.name;
+  document.body.append(a);
+  a.click();
+  a.remove();
 }
-/* ── TYPING ANIMATION in terminal (subtle re-run) ── */
-// Terminal is already pre-rendered for instant load; no JS needed
 
-/* ── SMOOTH NAV ACTIVE STATE ── */
-const sections = document.querySelectorAll("section[id]");
-const navLinks = document.querySelectorAll(".nav-links a");
-const navObs = new IntersectionObserver(
-  (entries) => {
-    entries.forEach((e) => {
-      if (e.isIntersecting) {
-        navLinks.forEach((link) => {
-          link.style.color =
-            link.getAttribute("href") === "#" + e.target.id
-              ? "var(--heading)"
-              : "";
-        });
-      }
+/* ==========================================================================
+   Contact form — EmailJS, loaded only when someone starts writing
+   ========================================================================== */
+const EMAILJS = {
+  src: "https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js",
+  publicKey: "18uU9YrHdrW5VRbzX",
+  service: "service_64j4on4",
+  template: "template_8sqjxyo",
+  to: "kunalayush30@gmail.com",
+};
+let emailjsReady = null;
+function loadEmailJS() {
+  if (emailjsReady) return emailjsReady;
+  emailjsReady = new Promise((resolve, reject) => {
+    if (window.emailjs) return resolve(window.emailjs);
+    const s = document.createElement("script");
+    s.src = EMAILJS.src;
+    s.async = true;
+    s.onload = () => { window.emailjs.init({ publicKey: EMAILJS.publicKey }); resolve(window.emailjs); };
+    s.onerror = () => { emailjsReady = null; reject(new Error("EmailJS failed to load")); };
+    document.head.append(s);
+  });
+  return emailjsReady;
+}
+
+const form = $("#contact-form");
+form.addEventListener("focusin", () => loadEmailJS().catch(() => {}), { once: true });
+
+const fields = {
+  name: { el: $("#cf-name"), err: $("#err-name"), ok: (v) => v.trim().length > 0 },
+  email: { el: $("#cf-email"), err: $("#err-email"), ok: (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) },
+  msg: { el: $("#cf-msg"), err: $("#err-msg"), ok: (v) => v.trim().length > 0 },
+};
+function check(f) {
+  const valid = f.ok(f.el.value);
+  f.el.setAttribute("aria-invalid", String(!valid));
+  f.err.hidden = valid;
+  return valid;
+}
+// Validate after the first blur, then live — never while someone is mid-typing a fresh field.
+Object.values(fields).forEach((f) => {
+  f.el.addEventListener("blur", () => { if (f.el.value) check(f); });
+  f.el.addEventListener("input", () => { if (f.el.getAttribute("aria-invalid") === "true") check(f); });
+});
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("#form-error").hidden = true;
+  const results = Object.values(fields).map(check);
+  if (results.includes(false)) {
+    Object.values(fields).find((f) => f.el.getAttribute("aria-invalid") === "true")?.el.focus();
+    return;
+  }
+  const btn = $('button[type="submit"]', form);
+  const label = $(".btn-label", btn);
+  btn.disabled = true;
+  label.textContent = "Sending…";
+  try {
+    const emailjs = await loadEmailJS();
+    await emailjs.send(EMAILJS.service, EMAILJS.template, {
+      to_email: EMAILJS.to,
+      from_name: fields.name.el.value,
+      from_email: fields.email.el.value,
+      enquiry_type: $("#cf-type").value,
+      message: fields.msg.el.value,
+      reply_to: fields.email.el.value,
     });
-  },
-  { threshold: 0.5 },
-);
-sections.forEach((s) => navObs.observe(s));
+    form.reset();
+    form.hidden = true;
+    const success = $("#form-success");
+    success.hidden = false;
+    $("h3", success).focus();
+  } catch (err) {
+    console.error("Email error:", err);
+    $("#form-error").hidden = false;
+  } finally {
+    btn.disabled = false;
+    label.textContent = "Send message";
+  }
+});

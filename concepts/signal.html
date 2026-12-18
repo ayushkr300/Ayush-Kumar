@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ayush Kumar — Concept 3 · Signal</title>
+<meta name="color-scheme" content="dark">
+<link rel="stylesheet" href="base.css">
+<style>
+  :root {
+    --bg: #0c0e11; --ink: #edeff1; --muted: #97a0aa; --line: #ffffff14; --line-strong: #ffffff2e;
+    --accent: #ff7a3d; --accent-hover: #ff8f5c; --on-accent: #1a0d05; --panel: #14171be6;
+  }
+  .hero::before { content: ''; position: absolute; inset: 10% 8% 6%; z-index: -1; background: radial-gradient(closest-side, #0c0e11e0, #0c0e1100); pointer-events: none; }
+  .hero { min-height: 100svh; display: grid; align-content: center; justify-items: center; text-align: center; padding-top: 96px; }
+  .hero h1 { font-size: clamp(2.6rem, 6vw, 5.8rem); line-height: 0.98; letter-spacing: -0.035em; font-weight: 750; max-width: 12em; text-wrap: balance; }
+  .hero .who { color: var(--muted); max-width: 50ch; margin-top: 24px; font-size: 1.08rem; }
+  .hero .who strong { color: var(--ink); font-weight: 600; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; justify-content: center; }
+  .facts { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(20px, 4vw, 52px); margin-top: 48px; }
+  .facts div { display: flex; flex-direction: column-reverse; }
+  .facts dd { font-size: 1.8rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+  .facts dt { color: var(--muted); font-size: 0.82rem; margin-top: 6px; }
+
+  /* Skills: drag-to-spin sphere + group filter */
+  .skills .wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(24px, 5vw, 72px); align-items: center; margin-top: 40px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    font: inherit; font-size: 0.9rem; padding: 8px 14px; border-radius: 99px; border: 1px solid var(--line-strong); background: transparent; color: var(--muted); cursor: pointer;
+    transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease, transform 160ms var(--ease-out);
+  }
+  .chip:active { transform: scale(0.96); }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  @media (hover: hover) and (pointer: fine) { .chip:hover { color: var(--ink); border-color: var(--ink); } }
+  .detail { margin-top: 28px; min-height: 230px; }
+  .detail h3 { font-size: 1.5rem; letter-spacing: -0.02em; }
+  .detail h3 span { color: var(--accent); font-weight: 600; font-size: 1rem; margin-left: 8px; }
+  .detail ul { margin-top: 16px; display: grid; gap: 12px; }
+  .detail li { display: grid; grid-template-columns: 9em 1fr 3em; gap: 14px; align-items: center; font-size: 0.95rem; }
+  .detail li b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .detail li i { height: 4px; border-radius: 4px; background: var(--line); overflow: hidden; }
+  .detail li i::after { content: ''; display: block; height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(calc(var(--w) / 100)); animation: grow 700ms var(--ease-out) both; }
+  @keyframes grow { from { transform: scaleX(0); } }
+  .detail .all { color: var(--muted); }
+  .detail .all strong { color: var(--ink); }
+
+  .sphere { position: relative; aspect-ratio: 1; width: 100%; max-width: 640px; justify-self: center; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+  .sphere.drag { cursor: grabbing; }
+  .sphere span {
+    position: absolute; left: 50%; top: 50%; white-space: nowrap; font-weight: 600; letter-spacing: -0.01em; will-change: transform, opacity;
+    color: var(--ink); transition: color 240ms ease;
+  }
+  .sphere span small { font-weight: 500; color: var(--muted); margin-left: 4px; font-size: 0.7em; }
+  .sphere span.hot { color: var(--accent); }
+  .sphere span.dim { color: #5a636c; }
+  .sphere-hint { text-align: center; color: var(--muted); font-size: 0.85rem; margin-top: 8px; }
+
+  /* Work: a pinned rail that slides sideways as you scroll */
+  .rail { position: relative; padding: 0; }
+  .rail-pin { position: sticky; top: 0; height: 100svh; overflow: hidden; display: grid; grid-template-rows: auto 1fr auto; grid-template-columns: minmax(0, 1fr); padding: 96px 0 40px; }
+  .rail-head { padding: 0 var(--pad); display: flex; justify-content: space-between; align-items: end; gap: 24px; flex-wrap: wrap; }
+  .track { display: flex; gap: clamp(28px, 6vw, 96px); align-items: center; padding: 0 calc(50vw - min(280px, 41vw)); will-change: transform; perspective: 1200px; }
+  .card {
+    flex: none; width: min(560px, 82vw); padding: clamp(22px, 3vw, 36px); border-radius: 20px; border: 1px solid var(--line-strong);
+    background: linear-gradient(160deg, #1b1f24, #121519); box-shadow: 0 40px 80px -40px #000; transform-style: preserve-3d; will-change: transform;
+  }
+  .card .metric { color: var(--accent); font-weight: 650; }
+  .card h3 { font-size: clamp(1.4rem, 2.4vw, 2rem); letter-spacing: -0.025em; line-height: 1.12; margin-top: 10px; }
+  .card p { color: var(--muted); margin-top: 12px; font-size: 0.95rem; }
+  .card p strong { color: var(--ink); font-weight: 600; }
+  .route { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 20px; }
+  .route li { font-size: 0.78rem; padding: 4px 10px; border-radius: 99px; background: #ffffff0d; color: var(--ink); }
+  .rail-progress { margin: 0 var(--pad); height: 2px; background: var(--line); border-radius: 2px; overflow: hidden; }
+  .rail-progress i { display: block; height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); }
+
+  .contact { min-height: 100svh; display: grid; align-content: center; justify-items: center; text-align: center; }
+  .contact .h2 { font-size: clamp(2.6rem, 7vw, 6rem); }
+  .contact .lede { margin-inline: auto; }
+  .mail { display: inline-block; margin-top: 36px; font-size: clamp(1.2rem, 2.6vw, 2rem); font-weight: 600; text-decoration: none; border-bottom: 2px solid var(--accent); padding-bottom: 4px; }
+  .socials { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 32px; }
+
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (max-width: 900px) {
+    .skills .wrap { grid-template-columns: 1fr; }
+    .sphere { max-width: 420px; }
+    .skills .wrap > div:last-child { order: -1; }
+    .detail li { grid-template-columns: 7.5em 1fr 3em; }
+  }
+</style>
+</head>
+<body>
+<div class="bg3d" id="bg3d" aria-hidden="true"></div>
+
+<nav class="nav" aria-label="Main">
+  <a class="brand" href="#top">Ayush Kumar</a>
+  <a class="link" href="#skills">Skills</a>
+  <a class="link" href="#work">Work</a>
+  <a class="link" href="#contact">Contact</a>
+  <a class="concept-tag" href="index.html">Concept · Signal</a>
+</nav>
+
+<main class="page" id="top">
+  <section class="section hero" aria-labelledby="h1">
+    <h1 id="h1">Building AI‑powered ERP &amp; industrial software systems</h1>
+    <p class="who" id="who"></p>
+    <div class="actions" id="actions"></div>
+    <dl class="facts" id="facts"></dl>
+  </section>
+
+  <section class="section skills" id="skills" aria-labelledby="skills-t">
+    <h2 class="h2 rv" id="skills-t">The stack behind the signal</h2>
+    <p class="lede rv">Twenty-four skills across six disciplines. Drag the sphere, or pick a discipline to bring it to the front.</p>
+    <div class="wrap">
+      <div>
+        <div class="chips" id="chips" role="group" aria-label="Filter skills by discipline"></div>
+        <div class="detail" id="detail" aria-live="polite"></div>
+      </div>
+      <div>
+        <div class="sphere" id="sphere" aria-hidden="true"></div>
+        <p class="sphere-hint" aria-hidden="true">Drag to spin</p>
+      </div>
+    </div>
+    <ul class="sr" id="sr-skills"></ul>
+  </section>
+
+  <section class="rail" id="work" aria-labelledby="work-t">
+    <div class="rail-pin">
+      <div class="rail-head">
+        <div>
+          <h2 class="h2" id="work-t">What I’ve built</h2>
+          <p class="lede">Real systems deployed in production. Keep scrolling to move through them.</p>
+        </div>
+      </div>
+      <div class="track" id="track"></div>
+      <div class="rail-progress" aria-hidden="true"><i id="rail-bar"></i></div>
+    </div>
+  </section>
+
+  <section class="section contact" id="contact" aria-labelledby="contact-t">
+    <h2 class="h2 rv" id="contact-t">Let’s build something</h2>
+    <p class="lede rv">Open to full-time roles, freelance projects, and consulting engagements. Particularly interested in ERPNext, AI systems, and industrial automation work.</p>
+    <a class="mail rv" id="mail"></a>
+    <div class="socials rv" id="socials"></div>
+  </section>
+</main>
+<footer class="foot page"><span>© Ayush Kumar</span><a href="index.html">← Back to concepts</a></footer>
+
+<script type="module" src="signal.js"></script>
+</body>
+</html>
