@@ -1,12 +1,14 @@
 /* ==========================================================================
-   Page behaviour. Plain modules, no framework.
+   Page behaviour. Plain modules; GSAP ScrollTrigger pins the project rail and
+   reveals content; the 3D world loads on its own and follows the scroll.
    ========================================================================== */
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
 const behavior = reduce ? "auto" : "smooth";
+const { gsap, ScrollTrigger } = window;
+if (gsap && ScrollTrigger) gsap.registerPlugin(ScrollTrigger);
 
 const RESUME = { href: "Ayush_Kumar%202.pdf", name: "Ayush_Kumar_Resume.pdf" };
 const LINKS = {
@@ -16,39 +18,28 @@ const LINKS = {
   calendly: "https://calendly.com/ayushkumar",
 };
 
-let terrain = null;
+let world = null;
 
-/* ---------- Theme (dark is the Signal default) ---------- */
+/* ---------- Theme (dark is the world's default) ---------- */
 const themeBtn = $("#theme-toggle");
+const theme = () => (document.documentElement.dataset.theme === "light" ? "light" : "dark");
 function syncTheme() {
-  const dark = document.documentElement.dataset.theme !== "light";
+  const dark = theme() === "dark";
   themeBtn.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
-  $('meta[name="theme-color"]').content = dark ? "#0c0e11" : "#eceeec";
+  $('meta[name="theme-color"]').content = dark ? "#0a0c0e" : "#e6eaeb";
 }
 themeBtn.addEventListener("click", () => {
-  const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  const next = theme() === "light" ? "dark" : "light";
   document.documentElement.dataset.theme = next;
   try { localStorage.setItem("theme", next); } catch (e) { /* private mode */ }
   syncTheme();
   readWaveColor();
-  terrain?.setTheme();
+  world?.setTheme(next);
 });
 syncTheme();
 
-/* ---------- Nav: background once scrolled, current section, mobile menu ---------- */
+/* ---------- Nav: background once scrolled, mobile menu ---------- */
 const nav = $("#nav");
-const navLinks = $$(".nav-links a");
-const sectionObserver = new IntersectionObserver((entries) => {
-  for (const e of entries) {
-    if (!e.isIntersecting) continue;
-    for (const a of navLinks) {
-      if (a.getAttribute("href") === `#${e.target.id}`) a.setAttribute("aria-current", "true");
-      else a.removeAttribute("aria-current");
-    }
-  }
-}, { rootMargin: "-45% 0px -50% 0px" });
-navLinks.forEach((a) => { const el = $(a.getAttribute("href")); if (el) sectionObserver.observe(el); });
-
 const menuBtn = $("#menu-btn");
 const mobileMenu = $("#mobile-menu");
 function setMenu(open) {
@@ -62,27 +53,31 @@ mobileMenu.addEventListener("click", (e) => { if (e.target.closest("a")) setMenu
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !mobileMenu.hidden) { setMenu(false); menuBtn.focus(); }
 });
-matchMedia("(min-width: 1081px)").addEventListener("change", (e) => e.matches && setMenu(false));
+matchMedia("(min-width: 1180px)").addEventListener("change", (e) => e.matches && setMenu(false));
 
-/* ---------- Reveals: short, once ---------- */
-const revealer = new IntersectionObserver((entries) => {
-  for (const e of entries) {
-    if (!e.isIntersecting) continue;
-    e.target.classList.add("in");
-    revealer.unobserve(e.target);
-  }
-}, { rootMargin: "0px 0px -8% 0px" });
-$$(".rv").forEach((el) => {
-  const sibs = [...el.parentElement.children].filter((c) => c.classList.contains("rv"));
-  const delay = Math.min(sibs.indexOf(el), 5) * 55;
-  el.style.transitionDelay = `${delay}ms`;
-  el.style.setProperty("--d", `${delay + 120}ms`);
-  revealer.observe(el);
-});
-// Rows inside one revealed list: the signal sweeps down them one after another.
-$$(".rows").forEach((ul) => [...ul.children].forEach((li, i) => li.style.setProperty("--d", `${180 + i * 70}ms`)));
+/* ---------- Chapter spine: which chapter you are in ---------- */
+const chapters = $$("main [data-chapter]");
+const spineLinks = $$("#spine a");
+let chapterNow = "";
+function drawSpine() {
+  const mid = innerHeight * 0.5;
+  let cur = chapters[0]?.dataset.chapter;
+  for (const c of chapters) if (c.getBoundingClientRect().top <= mid) cur = c.dataset.chapter;
+  if (cur === chapterNow) return;
+  chapterNow = cur;
+  spineLinks.forEach((a) => (a.dataset.chapter === cur ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
+}
 
-/* ---------- Hero numbers count up once ---------- */
+/* ---------- Reveals: short, once (ScrollTrigger batches what enters together) ---------- */
+const reveal = (els) => els.forEach((el, i) => { el.style.transitionDelay = `${[0, 70, 130, 180, 220, 250][Math.min(i, 5)]}ms`; el.classList.add("in"); });
+if (reduce) $$(".rv").forEach((el) => el.classList.add("in"));
+else if (ScrollTrigger) ScrollTrigger.batch(".rv", { start: "top 90%", once: true, onEnter: reveal });
+else {
+  const io = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { reveal([e.target]); io.unobserve(e.target); } }), { rootMargin: "0px 0px -10% 0px" });
+  $$(".rv").forEach((el) => io.observe(el));
+}
+
+/* ---------- Figures count up once ---------- */
 if (!reduce) {
   const counters = $$("[data-count]");
   const io = new IntersectionObserver(([e]) => {
@@ -90,7 +85,7 @@ if (!reduce) {
     io.disconnect();
     const t0 = performance.now();
     const run = (now) => {
-      const k = clamp((now - t0) / 1100, 0, 1);
+      const k = clamp((now - t0) / 1200, 0, 1);
       const ease = 1 - Math.pow(1 - k, 3);
       counters.forEach((c) => { c.textContent = (+c.dataset.count * ease).toFixed(+(c.dataset.decimals || 0)); });
       if (k < 1) requestAnimationFrame(run);
@@ -102,95 +97,78 @@ if (!reduce) {
 }
 
 /* ==========================================================================
-   Work rail: pinned while the cards slide past in 3D
+   Work rail: pinned with ScrollTrigger on wide screens. Each card is a stop on
+   the camera's route through the city; on phones the cards simply stack.
    ========================================================================== */
 const rail = $("#work");
+const railPin = $(".rail-pin", rail);
 const track = $("#track");
 const cards = $$(".card", track);
 const railBar = $("#rail-bar");
 const railNow = $("#rail-now");
-const flatQuery = matchMedia("(max-height: 520px)");
-const railState = { p: 0, v: 0, travel: 0, flat: false };
+let railST = null;
+let frontCard = null;
+let hopT = 0; // when the card in front last changed
 
-function sizeRail() {
-  railState.flat = flatQuery.matches;
-  rail.classList.toggle("is-flat", railState.flat);
-  if (railState.flat) { rail.style.height = ""; railState.travel = 0; return; }
-  railState.travel = Math.max(0, track.scrollWidth - innerWidth);
-  rail.style.height = `${innerHeight + railState.travel}px`;
-}
-addEventListener("resize", sizeRail);
-flatQuery.addEventListener("change", sizeRail);
-document.fonts?.ready.then(sizeRail);
-sizeRail();
-
-let lastRailP = 0;
-function drawRail(dt) {
-  if (railState.flat) { railState.p = 0; railState.v = 0; return; }
-  const r = rail.getBoundingClientRect();
-  const p = clamp(-r.top / Math.max(1, r.height - innerHeight), 0, 1);
-  railState.v += ((dt > 0 ? (p - lastRailP) / dt : 0) * 2 - railState.v) * 0.15;
-  lastRailP = p;
-  railState.p = p;
-  track.style.transform = `translate3d(${(-p * railState.travel).toFixed(1)}px,0,0)`;
+const railTravel = () => {
+  if (cards.length < 2) return 0;
+  return cards[cards.length - 1].offsetLeft - cards[0].offsetLeft;
+};
+function railProgress(p) {
   railBar.style.transform = `scaleX(${p.toFixed(4)})`;
-  railNow.textContent = String(Math.min(cards.length, Math.round(p * (cards.length - 1)) + 1));
-  if (r.bottom < 0 || r.top > innerHeight) return;
-  const narrow = innerWidth < 700;
-  let front = null, best = 1;
-  for (const c of cards) {
-    const b = c.getBoundingClientRect();
-    const d = clamp((b.left + b.width / 2 - innerWidth / 2) / innerWidth, -1, 1);
-    c.style.transform = reduce ? "" : `rotateY(${(-d * (narrow ? 12 : 20)).toFixed(2)}deg) translateZ(${(-Math.abs(d) * 120).toFixed(1)}px)`;
-    c.style.opacity = (1 - Math.abs(d) * (narrow ? 0.7 : 0.45)).toFixed(3);
-    c.style.zIndex = String(100 - Math.round(Math.abs(d) * 100)); // the card in front is the one in the middle
-    if (Math.abs(d) < best) { best = Math.abs(d); front = c; }
-  }
-  hopRoute(best < 0.2 ? front : null);
-}
-
-// A signal hops node to node along the route of the card in front: the same signal as on the terrain.
-let hopCard = null, hopT = 0;
-function hopRoute(card) {
-  if (card !== hopCard) {
-    if (hopCard) $$(".route li", hopCard).forEach((li) => li.classList.toggle("hit", false));
-    hopCard = card;
+  const i = clamp(Math.round(p * (cards.length - 1)), 0, cards.length - 1);
+  railNow.textContent = String(i + 1);
+  if (cards[i] !== frontCard) {
+    frontCard?.classList.remove("is-front");
+    frontCard = cards[i];
+    frontCard.classList.add("is-front");
     hopT = performance.now();
   }
-  if (!card || reduce) return;
-  const hops = $$(".route li", card);
-  const k = Math.floor((performance.now() - hopT) / 520) % (hops.length + 2); // two beats of rest at the end
-  hops.forEach((li, i) => li.classList.toggle("hit", i === k));
 }
-
-// Scroll the page so a given card sits in the middle of the rail.
+if (gsap && ScrollTrigger && !reduce) {
+  const mm = gsap.matchMedia();
+  mm.add("(min-width: 900px) and (min-height: 620px)", () => {
+    rail.classList.add("is-pinned");
+    const tween = gsap.to(track, {
+      x: () => -railTravel(), ease: "none",
+      scrollTrigger: {
+        trigger: rail, pin: railPin, start: "top top", end: () => `+=${Math.max(innerHeight, railTravel() * 1.5)}`,
+        scrub: 0.6, invalidateOnRefresh: true, onUpdate: (st) => railProgress(st.progress),
+      },
+    });
+    railST = tween.scrollTrigger;
+    railProgress(0);
+    return () => { railST = null; rail.classList.remove("is-pinned"); frontCard?.classList.remove("is-front"); frontCard = null; };
+  });
+}
+// a signal hops node to node along the route of the card in front
+function drawRoute(now) {
+  if (reduce) return;
+  for (const c of cards) {
+    const hops = $$(".route li", c);
+    const on = c === frontCard || (!railST && c.getBoundingClientRect().top < innerHeight * 0.6 && c.getBoundingClientRect().bottom > innerHeight * 0.3);
+    const k = on ? Math.floor((now - hopT) / 520) % (hops.length + 2) : -1;
+    hops.forEach((li, i) => li.classList.toggle("hit", i === k));
+  }
+}
 function scrollToCard(i) {
-  if (railState.flat) { cards[i].scrollIntoView({ behavior, block: "center", inline: "center" }); return; }
-  const top = rail.getBoundingClientRect().top + scrollY;
-  scrollTo({ top: top + (i / (cards.length - 1)) * (rail.offsetHeight - innerHeight), behavior });
+  if (!railST) { cards[i].scrollIntoView({ behavior, block: "center" }); return; }
+  scrollTo({ top: railST.start + (i / (cards.length - 1)) * (railST.end - railST.start), behavior });
 }
-// Tabbing into a card moves the rail to it.
-cards.forEach((c, i) => c.addEventListener("focusin", () => { if (!railState.flat) scrollToCard(i); }));
+cards.forEach((c, i) => c.addEventListener("focusin", () => { if (railST) scrollToCard(i); }));
 
 /* ==========================================================================
-   Skills: a patch bay. Six disciplines, each a wire with its skills as nodes.
-   A signal runs down one discipline at a time; pick one to hold it there.
+   Skills: six disciplines. A signal runs down one at a time; pick one to hold it.
+   The rack for that discipline lights up in the world.
    ========================================================================== */
 const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const bay = $("#bay");
 const bayCols = $("#bay-cols");
 const bayRead = $("#bay-read");
-const GROUPS = $$(".bay-col", bayCols).map((col) => ({
-  col,
-  group: $(".bay-btn", col).textContent,
-  items: $$("li", col),
-}));
+const GROUPS = $$(".bay-col", bayCols).map((col) => ({ col, group: $(".bay-btn", col).textContent, items: $$("li", col) }));
 let band = -1;
 function readBay(gi = band) {
-  if (gi < 0) {
-    bayRead.innerHTML = `<strong>Six disciplines, twenty-four skills.</strong> Pick one to isolate it.`;
-    return;
-  }
+  if (gi < 0) { bayRead.innerHTML = `<strong>Six disciplines, twenty-four skills.</strong> Pick one to isolate it.`; return; }
   const g = GROUPS[gi];
   bayRead.innerHTML = `<strong>${escapeHtml(g.group)}</strong> · ${g.items.map((li) => escapeHtml(li.textContent)).join(", ")}`;
 }
@@ -203,27 +181,21 @@ function setBand(g, toggle = true) {
   });
   bayT = performance.now();
   readBay();
+  world?.setSkill(band);
 }
-bayCols.addEventListener("click", (e) => {
-  const b = e.target.closest(".bay-btn");
-  if (b) setBand(+b.closest(".bay-col").dataset.g);
-});
-bayCols.addEventListener("pointerover", (e) => {
-  const col = e.target.closest(".bay-col");
-  if (col && band < 0) readBay(+col.dataset.g);
-});
+bayCols.addEventListener("click", (e) => { const b = e.target.closest(".bay-btn"); if (b) setBand(+b.closest(".bay-col").dataset.g); });
+bayCols.addEventListener("pointerover", (e) => { const col = e.target.closest(".bay-col"); if (col && band < 0) readBay(+col.dataset.g); });
 bayCols.addEventListener("pointerleave", () => readBay());
 readBay();
-
-let bayVisible = false, bayT = 0;
+let bayVisible = false, bayT = 0, bayLit = -1;
 new IntersectionObserver(([e]) => { bayVisible = e.isIntersecting; }).observe(bay);
 function drawBay(now) {
   if (!bayVisible || reduce) return;
-  // 4 hops down a column, one beat of rest, then the next column (or the same one while it is picked)
   const beat = Math.floor((now - bayT) / 420);
   const gi = band >= 0 ? band : Math.floor(beat / 5) % GROUPS.length;
   const k = beat % 5;
   GROUPS.forEach((G, i) => G.items.forEach((li, j) => li.classList.toggle("hit", i === gi && j === k)));
+  if (gi !== bayLit) { bayLit = gi; world?.setCycle(gi); }
 }
 
 /* ==========================================================================
@@ -239,11 +211,10 @@ function selectTab(tab, { focus = false } = {}) {
     const panel = document.getElementById(t.getAttribute("aria-controls"));
     if (on && panel.hidden) {
       panel.hidden = false;
-      if (!reduce) { panel.classList.toggle("is-entering", false); void panel.offsetWidth; panel.classList.add("is-entering"); }
+      if (!reduce) { panel.classList.remove("is-entering"); void panel.offsetWidth; panel.classList.add("is-entering"); }
       $$(".scope", panel).forEach((sc) => sc._scope?.build());
     } else if (!on) panel.hidden = true;
   }
-  // On phones the tabs are a sideways strip: bring the chosen one into view.
   if (tabList.scrollWidth > tabList.clientWidth) tabList.scrollTo({ left: tab.offsetLeft - 20, behavior });
   if (focus) tab.focus();
 }
@@ -258,7 +229,6 @@ tabs.forEach((tab, i) => {
     if (next) { e.preventDefault(); selectTab(next, { focus: true }); }
   });
 });
-
 function openCase(id) {
   const tab = document.getElementById(`tab-${id}`);
   if (!tab) return;
@@ -273,15 +243,11 @@ if (location.hash.startsWith("#case-")) {
 }
 
 /* ==========================================================================
-   Scopes: the readings each instrument shows, drawn as a signal trace
-   with a packet running along it. The floor scope scrolls live.
+   Scopes: each instrument's readings drawn as a trace with a packet running
+   along it. The floor scope scrolls live.
    ========================================================================== */
 const NS = "http://www.w3.org/2000/svg";
-const svgEl = (tag, attrs) => {
-  const el = document.createElementNS(NS, tag);
-  for (const k in attrs) el.setAttribute(k, attrs[k]);
-  return el;
-};
+const svgEl = (tag, attrs) => { const el = document.createElementNS(NS, tag); for (const k in attrs) el.setAttribute(k, attrs[k]); return el; };
 const SCOPES = $$(".scope").map((host) => {
   const vals = host.dataset.values.split(",").map(Number);
   const live = host.hasAttribute("data-live");
@@ -295,13 +261,11 @@ const SCOPES = $$(".scope").map((host) => {
   svg.append(...pts, glow, dot);
   host.append(svg);
   const lo = Math.min(...vals) - 15, hi = 100;
-  // Smooth (cosine) interpolation between readings; live scopes wrap around.
   const at = (u) => {
     const n = vals.length, f = live ? ((u % n) + n) % n : clamp(u, 0, n - 1);
     const k = Math.floor(f), t = f - k;
     const a = vals[k % n], b = vals[live ? (k + 1) % n : Math.min(k + 1, n - 1)];
-    const m = (1 - Math.cos(t * Math.PI)) / 2;
-    return a + (b - a) * m;
+    return a + (b - a) * (1 - Math.cos(t * Math.PI)) / 2;
   };
   const s = {
     host, live, w: 0, h: 0, visible: false,
@@ -319,10 +283,9 @@ const SCOPES = $$(".scope").map((host) => {
       const n = vals.length, span = live ? 8 : n - 1, steps = 64;
       let d = "";
       for (let j = 0; j <= steps; j++) {
-        const x = (j / steps) * this.w;
-        const u = (live ? offset : 0) + (j / steps) * span;
+        const x = (j / steps) * this.w, u = (live ? offset : 0) + (j / steps) * span;
         let v = at(u);
-        if (live && !reduce) v += Math.sin(u * 5.3 + offset * 0.7) * 1.6; // a little sensor noise
+        if (live && !reduce) v += Math.sin(u * 5.3 + offset * 0.7) * 1.6;
         d += `${j ? "L" : "M"}${x.toFixed(1)},${this.y(v).toFixed(1)}`;
       }
       trace.setAttribute("d", d);
@@ -332,17 +295,12 @@ const SCOPES = $$(".scope").map((host) => {
       if (!this.visible || !this.w) return;
       const t = now / 1000;
       if (live) this.path(reduce ? 0 : t * 0.9);
-      // the packet: rides the trace left to right, then rests a beat
       const cycle = 3.2, k = reduce ? 1 : ((t % cycle) / cycle) * 1.15;
-      const u = clamp(k, 0, 1);
-      const x = u * this.w;
+      const u = clamp(k, 0, 1), x = u * this.w;
       let y;
-      if (live) {
-        const span = 8, uu = (reduce ? 0 : t * 0.9) + u * span;
-        y = this.y(at(uu) + (reduce ? 0 : Math.sin(uu * 5.3 + t * 0.9 * 0.7) * 1.6));
-      } else y = this.y(at(u * (vals.length - 1)));
-      const show = k <= 1 ? "1" : "0";
-      for (const c of [glow, dot]) { c.setAttribute("cx", x.toFixed(1)); c.setAttribute("cy", y.toFixed(1)); c.style.opacity = show; }
+      if (live) { const uu = (reduce ? 0 : t * 0.9) + u * 8; y = this.y(at(uu) + (reduce ? 0 : Math.sin(uu * 5.3 + t * 0.63) * 1.6)); }
+      else y = this.y(at(u * (vals.length - 1)));
+      for (const c of [glow, dot]) { c.setAttribute("cx", x.toFixed(1)); c.setAttribute("cy", y.toFixed(1)); c.style.opacity = k <= 1 ? "1" : "0"; }
     },
   };
   host._scope = s;
@@ -352,10 +310,9 @@ const SCOPES = $$(".scope").map((host) => {
 const rebuildScopes = () => SCOPES.forEach((s) => s.build());
 addEventListener("resize", rebuildScopes);
 document.fonts?.ready.then(rebuildScopes);
-const drawScopes = (now) => SCOPES.forEach((s) => s.draw(now));
 
 /* ==========================================================================
-   AI agent map: wires drawn between the real node boxes, packets on the wires
+   AI agent map: wires between the real node boxes, packets on the wires
    ========================================================================== */
 const agentMap = $("#agent-map");
 const wires = $("#agent-wires");
@@ -364,16 +321,11 @@ let agent = null, agentVisible = false;
 function buildAgent() {
   const box = agentMap.getBoundingClientRect();
   if (!box.width) return;
-  const r = (k) => {
-    const b = N[k].getBoundingClientRect();
-    return { l: b.left - box.left, r: b.right - box.left, t: b.top - box.top, b: b.bottom - box.top, cx: b.left - box.left + b.width / 2, cy: b.top - box.top + b.height / 2 };
-  };
+  const r = (k) => { const b = N[k].getBoundingClientRect(); return { l: b.left - box.left, r: b.right - box.left, t: b.top - box.top, b: b.bottom - box.top, cx: b.left - box.left + b.width / 2, cy: b.top - box.top + b.height / 2 }; };
   const q = r("q"), llm = r("llm"), mcp = r("mcp"), router = r("router"), out = r("out");
   const src = ["erp", "iot", "docs"].map(r);
-  const j1 = { x: (q.r + llm.l) / 2, y: q.cy };
-  const j2 = { x: (mcp.r + router.l) / 2, y: mcp.cy };
+  const j1 = { x: (q.r + llm.l) / 2, y: q.cy }, j2 = { x: (mcp.r + router.l) / 2, y: mcp.cy };
   const mid1 = (mcp.b + src[0].t) / 2, mid2 = (src[0].b + out.t) / 2;
-  // Each wire: [path, node it lights when a packet arrives, seconds offset]
   const defs = [
     [`M${q.r},${q.cy}H${llm.l}`, "llm", 0],
     [`M${j1.x},${j1.y}V${j2.y - 1}`, "mcp", 0.5],
@@ -388,7 +340,7 @@ function buildAgent() {
     const path = svgEl("path", { class: "wire", d });
     const glow = svgEl("circle", { class: "packet-glow", r: 7 });
     const dot = svgEl("circle", { class: "packet", r: 3 });
-    glow.style.opacity = dot.style.opacity = "0"; // hidden until the loop places them (never, with reduced motion)
+    glow.style.opacity = dot.style.opacity = "0";
     wires.append(path, glow, dot);
     return { path, glow, dot, len: path.getTotalLength(), hit: N[hit], off };
   });
@@ -400,7 +352,7 @@ function drawAgent(now) {
   if (!agent || !agentVisible || reduce) return;
   const cycle = 3.2, t = now / 1000, lit = new Set();
   for (const w of agent) {
-    const k = ((t - w.off) % cycle + cycle) % cycle / 0.75; // each hop takes 0.75s, then the wire rests
+    const k = (((t - w.off) % cycle) + cycle) % cycle / 0.75;
     const on = k <= 1;
     if (on) {
       const p = w.path.getPointAtLength(w.len * k);
@@ -417,8 +369,8 @@ function drawAgent(now) {
    ========================================================================== */
 const wave = $("#wave");
 const wctx = wave.getContext("2d");
-let waveEnergy = 0, waveVisible = false, waveColor = "#ff7a3d";
-const readWaveColor = () => { waveColor = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || waveColor; };
+let waveEnergy = 0, waveVisible = false, waveColor = "#3fd4c6";
+function readWaveColor() { waveColor = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || waveColor; }
 readWaveColor();
 new IntersectionObserver(([e]) => { waveVisible = e.isIntersecting; }).observe(wave);
 function drawWave(now) {
@@ -437,10 +389,7 @@ function drawWave(now) {
       const y = h / 2 + Math.sin(u * 26 + t * 5 + phase) * a * env * k + Math.sin(u * 61 - t * 8) * a * 0.25 * env * waveEnergy;
       if (x) wctx.lineTo(x, y); else wctx.moveTo(x, y);
     }
-    wctx.globalAlpha = alpha;
-    wctx.strokeStyle = waveColor;
-    wctx.lineWidth = 1.5;
-    wctx.stroke();
+    wctx.globalAlpha = alpha; wctx.strokeStyle = waveColor; wctx.lineWidth = 1.5; wctx.stroke();
   };
   line(0.25, 1.2, 0.6);
   line(0.9, 0, 1);
@@ -459,29 +408,22 @@ function drawChrome() {
   nav.classList.toggle("is-scrolled", scrollY > 8);
   backTop.classList.toggle("is-visible", scrollY > innerHeight * 1.2);
   const r = tl.getBoundingClientRect();
-  const k = clamp((innerHeight * 0.6 - r.top) / r.height, 0, 1);
-  tl.style.setProperty("--tl", k.toFixed(3));
-  tlItems.forEach((li) => li.classList.toggle("is-past", li.offsetTop <= k * r.height + 12));
+  if (r.bottom > 0 && r.top < innerHeight) {
+    tl.style.setProperty("--tl", clamp((innerHeight * 0.5 - r.top) / r.height, 0, 1).toFixed(3));
+    tlItems.forEach((li) => { const b = li.getBoundingClientRect(); li.classList.toggle("is-past", b.top + b.height / 2 <= innerHeight * 0.5 + 2); });
+  }
+  drawSpine();
 }
 
 /* ---------- One loop for page-side motion; it idles while the tab is hidden ---------- */
 {
-  let raf = 0, last = 0;
+  let raf = 0;
   const tick = (now) => {
-    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
-    last = now;
-    drawRail(dt);
-    drawBay(now);
-    drawScopes(now);
-    drawAgent(now);
-    drawWave(now);
-    drawChrome();
+    drawRoute(now); drawBay(now); SCOPES.forEach((s) => s.draw(now)); drawAgent(now); drawWave(now); drawChrome();
     raf = requestAnimationFrame(tick);
   };
-  const start = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } };
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else start();
-  });
+  const start = () => { if (!raf) raf = requestAnimationFrame(tick); };
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else start(); });
   start();
 }
 
@@ -493,7 +435,6 @@ const cmdInput = $("#cmd-input");
 const cmdResults = $("#cmd-results");
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 $("#cmd-kbd").textContent = isMac ? "⌘K" : "Ctrl K";
-
 const COMMANDS = [
   { label: "About", hint: "Top", cat: "Navigation", href: "#top" },
   { label: "Work — what I’ve built", cat: "Navigation", href: "#work" },
@@ -518,15 +459,12 @@ const COMMANDS = [
   { label: "GitHub", hint: "ayushkr300", cat: "Links", href: LINKS.github, ext: true },
   { label: "LinkedIn", cat: "Links", href: LINKS.linkedin, ext: true },
 ];
-let cmdItems = [];
-let cmdIndex = 0;
-
+let cmdItems = [], cmdIndex = 0;
 function renderCmds(q) {
   const query = q.trim().toLowerCase();
   const list = query ? COMMANDS.filter((c) => `${c.label} ${c.hint || ""} ${c.cat}`.toLowerCase().includes(query)) : COMMANDS;
   cmdResults.replaceChildren();
-  cmdItems = [];
-  cmdIndex = 0;
+  cmdItems = []; cmdIndex = 0;
   if (!list.length) {
     const p = document.createElement("p");
     p.className = "cmd-empty";
@@ -539,17 +477,11 @@ function renderCmds(q) {
   list.forEach((c, i) => {
     if (c.cat !== lastCat) {
       const h = document.createElement("div");
-      h.className = "cmd-section";
-      h.setAttribute("role", "presentation");
-      h.textContent = c.cat;
-      cmdResults.append(h);
-      lastCat = c.cat;
+      h.className = "cmd-section"; h.setAttribute("role", "presentation"); h.textContent = c.cat;
+      cmdResults.append(h); lastCat = c.cat;
     }
     const item = document.createElement("div");
-    item.className = "cmd-item";
-    item.id = `cmd-opt-${i}`;
-    item.setAttribute("role", "option");
-    item.textContent = c.label;
+    item.className = "cmd-item"; item.id = `cmd-opt-${i}`; item.setAttribute("role", "option"); item.textContent = c.label;
     if (c.hint) { const s = document.createElement("small"); s.textContent = c.hint; item.append(s); }
     item.addEventListener("click", () => runCmd(c));
     item.addEventListener("pointermove", () => highlight(i));
@@ -592,19 +524,12 @@ cmdInput.addEventListener("keydown", (e) => {
 });
 cmd.addEventListener("click", (e) => { if (e.target === cmd) cmd.close(); });
 document.addEventListener("keydown", (e) => {
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-    e.preventDefault();
-    cmd.open ? cmd.close() : openCmd();
-  }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); cmd.open ? cmd.close() : openCmd(); }
 });
-
 function downloadResume() {
   const a = document.createElement("a");
-  a.href = RESUME.href;
-  a.download = RESUME.name;
-  document.body.append(a);
-  a.click();
-  a.remove();
+  a.href = RESUME.href; a.download = RESUME.name;
+  document.body.append(a); a.click(); a.remove();
 }
 
 /* ==========================================================================
@@ -623,15 +548,13 @@ function loadEmailJS() {
   emailjsReady = new Promise((resolve, reject) => {
     if (window.emailjs) return resolve(window.emailjs);
     const s = document.createElement("script");
-    s.src = EMAILJS.src;
-    s.async = true;
+    s.src = EMAILJS.src; s.async = true;
     s.onload = () => { window.emailjs.init({ publicKey: EMAILJS.publicKey }); resolve(window.emailjs); };
     s.onerror = () => { emailjsReady = null; reject(new Error("EmailJS failed to load")); };
     document.head.append(s);
   });
   return emailjsReady;
 }
-
 const form = $("#contact-form");
 form.addEventListener("focusin", () => loadEmailJS().catch(() => {}), { once: true });
 form.addEventListener("input", () => { waveEnergy = Math.min(1, waveEnergy + 0.35); });
@@ -646,7 +569,6 @@ function check(f) {
   f.err.hidden = valid;
   return valid;
 }
-// Validate after the first blur, then live — never while someone is mid-typing a fresh field.
 Object.values(fields).forEach((f) => {
   f.el.addEventListener("blur", () => { if (f.el.value) check(f); });
   f.el.addEventListener("input", () => { if (f.el.getAttribute("aria-invalid") === "true") check(f); });
@@ -655,10 +577,7 @@ form.addEventListener("submit", async (e) => {
   e.preventDefault();
   $("#form-error").hidden = true;
   const results = Object.values(fields).map(check);
-  if (results.includes(false)) {
-    Object.values(fields).find((f) => f.el.getAttribute("aria-invalid") === "true")?.el.focus();
-    return;
-  }
+  if (results.includes(false)) { Object.values(fields).find((f) => f.el.getAttribute("aria-invalid") === "true")?.el.focus(); return; }
   const btn = $('button[type="submit"]', form);
   const label = $(".btn-label", btn);
   btn.disabled = true;
@@ -673,10 +592,8 @@ form.addEventListener("submit", async (e) => {
       message: fields.msg.el.value,
       reply_to: fields.email.el.value,
     });
-    // The ground answers: a wide pulse from below the form.
-    const r = btn.getBoundingClientRect();
-    terrain?.pulse(r.left + r.width / 2, innerHeight * 0.85, 1.6);
     waveEnergy = 1;
+    world?.flare?.();
     form.reset();
     form.hidden = true;
     const success = $("#form-success");
@@ -692,30 +609,49 @@ form.addEventListener("submit", async (e) => {
 });
 
 /* ==========================================================================
-   Terrain: loaded after first paint, never on Save-Data or without WebGL
+   The world: loaded right after first paint; never on Save-Data or without WebGL.
+   The page tells it where each shot sits in the scroll.
    ========================================================================== */
 function canUseWebGL() {
   if (navigator.connection?.saveData) return false;
-  try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); }
+  try { const c = document.createElement("canvas"); return !!c.getContext("webgl2"); }
   catch (e) { return false; }
 }
+function computeBeats() {
+  if (!world) return;
+  const maxY = Math.max(0, document.documentElement.scrollHeight - innerHeight);
+  const list = $$("[data-shot]").map((el) => {
+    let y;
+    if (el.id === "top") y = 0;
+    else if (railST && el.classList.contains("card")) y = railST.start + (cards.indexOf(el) / (cards.length - 1)) * (railST.end - railST.start);
+    else { const r = el.getBoundingClientRect(); y = r.top + scrollY + r.height / 2 - innerHeight / 2; }
+    return { shot: el.dataset.shot, y: clamp(y, 0, maxY) };
+  }).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < list.length; i++) if (list[i].y <= list[i - 1].y) list[i].y = list[i - 1].y + 1;
+  world.setBeats(list);
+}
+let beatTimer = 0;
+const queueBeats = () => { clearTimeout(beatTimer); beatTimer = setTimeout(computeBeats, 120); };
+addEventListener("resize", queueBeats);
+document.fonts?.ready.then(queueBeats);
+ScrollTrigger?.addEventListener("refresh", queueBeats);
+addEventListener("load", queueBeats);
+
 if (canUseWebGL()) {
-  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 150));
-  idle(async () => {
+  requestAnimationFrame(() => setTimeout(async () => {
     try {
-      const [THREE, { createTerrain }] = await Promise.all([import("../vendor/three.module.min.js"), import("./terrain.js")]);
-      terrain = createTerrain(THREE, $("#terrain"), { reduce, getRail: () => railState });
-      if (!reduce) {
-        const hint = $("#hero-hint");
-        $("#hero-hint-text").textContent = fine
-          ? "Scroll to fly over the signal. Click the ground to send a pulse."
-          : "Scroll to fly over the signal. Tap the ground to send a pulse.";
-        hint.hidden = false;
-      }
+      const { createWorld } = await import("./world/world.js");
+      world = await createWorld({ host: $("#world"), reduce });
+      // frosted panels cost a blur over a live canvas: only where the GPU has room
+      if (world.tier === "high") document.documentElement.classList.add("fx-blur");
+      world.setTheme(theme());
+      world.setSkill(band);
+      computeBeats();
+      window.__world = world;
     } catch (err) {
-      console.warn("Terrain fell back to the flat background:", err);
+      console.warn("The 3D world could not start; the still horizon stays.", err);
     }
-  }, { timeout: 1200 });
+  }, 0));
 }
 
 /* ==========================================================================
@@ -891,7 +827,7 @@ function setupComments(slug) {
       "data-category": GISCUS_CONFIG.category, "data-category-id": GISCUS_CONFIG.categoryId,
       "data-mapping": "specific", "data-term": slug, "data-strict": "1", "data-reactions-enabled": "1",
       "data-emit-metadata": "0", "data-input-position": "top",
-      "data-theme": document.documentElement.dataset.theme === "light" ? "light" : "dark_dimmed",
+      "data-theme": theme() === "light" ? "light" : "dark_dimmed",
       crossorigin: "anonymous",
     };
     for (const k in attrs) s.setAttribute(k, attrs[k]);
@@ -956,7 +892,7 @@ function setBot(open) {
   botFab.setAttribute("aria-expanded", String(open));
   if (open) {
     bot.hidden = false;
-    if (!reduce) { bot.classList.add("is-entering"); requestAnimationFrame(() => requestAnimationFrame(() => bot.classList.toggle("is-entering", false))); }
+    if (!reduce) { bot.classList.add("is-entering"); requestAnimationFrame(() => requestAnimationFrame(() => bot.classList.remove("is-entering"))); }
     ($("button", botSugg) || $("#bot-close")).focus();
   } else {
     bot.hidden = true;
