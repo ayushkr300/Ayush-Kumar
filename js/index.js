@@ -1,683 +1,728 @@
-/* ── HERO ANIMATION: "Pipeline" network ──
-   Concept: data packets traveling along a few fixed circuit-like routes
-   (echoing ERP -> AI -> Cloud data flow), plus an ambient particle field
-   that drifts and links like a sparse neural net. Reacts gently to the
-   pointer with a parallax-style pull, and respects reduced-motion. */
-(function () {
-  const canvas = document.getElementById("hero-particles");
-  if (!canvas) return;
-  const ctx = canvas.getContext("2d");
-  const prefersReducedMotion = window.matchMedia(
-    "(prefers-reduced-motion: reduce)",
-  ).matches;
+/* ==========================================================================
+   Page behaviour. Plain modules, no framework.
+   ========================================================================== */
+const $ = (s, root = document) => root.querySelector(s);
+const $$ = (s, root = document) => [...root.querySelectorAll(s)];
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
+const behavior = reduce ? "auto" : "smooth";
 
-  let W,
-    H,
-    dpr,
-    particles = [],
-    routes = [],
-    packets = [],
-    animId,
-    t = 0;
-  const COUNT = 56;
-  const CONNECT_DIST = 120;
-  let pointer = { x: -9999, y: -9999, active: false };
+const RESUME = { href: "Ayush_Kumar%202.pdf", name: "Ayush_Kumar_Resume.pdf" };
+const LINKS = {
+  email: "mailto:kunalayush30@gmail.com",
+  linkedin: "https://linkedin.com/in/ayush-kumar-07669930b",
+  github: "https://github.com/ayushkr300",
+  calendly: "https://calendly.com/ayushkumar",
+};
 
-  function resize() {
-    const hero = canvas.parentElement;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = hero.offsetWidth;
-    H = hero.offsetHeight;
-    canvas.width = W * dpr;
-    canvas.height = H * dpr;
-    canvas.style.width = W + "px";
-    canvas.style.height = H + "px";
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
+let terrain = null;
 
-  function themeRGB() {
-    const isDark =
-      document.documentElement.getAttribute("data-theme") !== "light";
-    return isDark
-      ? { v: [124, 58, 237], a: [245, 158, 11], e: [16, 185, 129] }
-      : { v: [100, 40, 200], a: [200, 120, 10], e: [5, 140, 95] };
-  }
-
-  function rand(min, max) {
-    return Math.random() * (max - min) + min;
-  }
-  function pick(arr) {
-    return arr[Math.floor(Math.random() * arr.length)];
-  }
-
-  function createParticle() {
-    return {
-      x: rand(0, W),
-      y: rand(0, H),
-      vx: rand(-0.18, 0.18),
-      vy: rand(-0.32, -0.06),
-      r: rand(1.1, 2.6),
-      alpha: rand(0.25, 0.75),
-      hue: pick(["v", "v", "a", "e"]),
-    };
-  }
-
-  // A small set of fixed "circuit" routes that suggest a pipeline:
-  // bottom-left -> mid -> top-right, etc. Built from relative (0-1) points
-  // so they reflow correctly on resize.
-  function buildRoutes() {
-    const defs = [
-      [
-        [0.06, 0.82],
-        [0.3, 0.82],
-        [0.3, 0.4],
-        [0.62, 0.4],
-        [0.62, 0.14],
-        [0.92, 0.14],
-      ],
-      [
-        [0.1, 0.2],
-        [0.1, 0.55],
-        [0.42, 0.55],
-        [0.42, 0.86],
-        [0.78, 0.86],
-      ],
-      [
-        [0.88, 0.3],
-        [0.6, 0.3],
-        [0.6, 0.62],
-        [0.22, 0.62],
-        [0.22, 0.92],
-      ],
-    ];
-    routes = defs.map((pts, i) => ({
-      points: pts.map(([x, y]) => ({ x: x * W, y: y * H })),
-      hue: i === 0 ? "v" : i === 1 ? "a" : "e",
-    }));
-  }
-
-  function routeLength(route) {
-    let len = 0;
-    for (let i = 1; i < route.points.length; i++) {
-      const a = route.points[i - 1],
-        b = route.points[i];
-      len += Math.hypot(b.x - a.x, b.y - a.y);
-    }
-    return len;
-  }
-
-  function pointAtFraction(route, frac) {
-    const total = route._len || (route._len = routeLength(route));
-    let dist = frac * total;
-    for (let i = 1; i < route.points.length; i++) {
-      const a = route.points[i - 1],
-        b = route.points[i];
-      const segLen = Math.hypot(b.x - a.x, b.y - a.y);
-      if (dist <= segLen || i === route.points.length - 1) {
-        const tt = segLen === 0 ? 0 : dist / segLen;
-        return { x: a.x + (b.x - a.x) * tt, y: a.y + (b.y - a.y) * tt };
-      }
-      dist -= segLen;
-    }
-    return route.points[route.points.length - 1];
-  }
-
-  function spawnPacket(routeIndex) {
-    packets.push({ routeIndex, frac: 0, speed: rand(0.0026, 0.0042) });
-  }
-
-  function init() {
-    particles = [];
-    for (let i = 0; i < COUNT; i++) particles.push(createParticle());
-    buildRoutes();
-    packets = [];
-    routes.forEach((_, i) => spawnPacket(i));
-  }
-
-  function drawRoutes(rgb) {
-    routes.forEach((route) => {
-      ctx.beginPath();
-      route.points.forEach((p, i) =>
-        i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y),
-      );
-      const [r, g, b] = rgb[route.hue];
-      ctx.strokeStyle = `rgba(${r},${g},${b},0.10)`;
-      ctx.lineWidth = 1;
-      ctx.setLineDash([2, 6]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // joints
-      route.points.forEach((p) => {
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${r},${g},${b},0.22)`;
-        ctx.fill();
-      });
-    });
-  }
-
-  function drawPackets(rgb) {
-    packets.forEach((pk) => {
-      pk.frac += pk.speed;
-      if (pk.frac > 1) {
-        pk.frac = 0;
-      }
-      const route = routes[pk.routeIndex];
-      const p = pointAtFraction(route, pk.frac);
-      const [r, g, b] = rgb[route.hue];
-
-      // glowing dot
-      const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 9);
-      grad.addColorStop(0, `rgba(${r},${g},${b},0.9)`);
-      grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 9, 0, Math.PI * 2);
-      ctx.fillStyle = grad;
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 2.4, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${r},${g},${b},1)`;
-      ctx.fill();
-    });
-  }
-
-  function draw() {
-    t += 1;
-    ctx.clearRect(0, 0, W, H);
-    const rgb = themeRGB();
-
-    drawRoutes(rgb);
-    drawPackets(rgb);
-
-    for (let i = 0; i < particles.length; i++) {
-      const p = particles[i];
-
-      // gentle pull toward pointer
-      if (pointer.active) {
-        const dx = pointer.x - p.x,
-          dy = pointer.y - p.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist < 160 && dist > 0.01) {
-          p.x += (dx / dist) * 0.18;
-          p.y += (dy / dist) * 0.18;
-        }
-      }
-
-      p.x += p.vx;
-      p.y += p.vy;
-
-      if (p.y < -5) {
-        p.y = H + 5;
-        p.x = rand(0, W);
-      }
-      if (p.x < -5) p.x = W + 5;
-      if (p.x > W + 5) p.x = -5;
-
-      const [r, g, b] = rgb[p.hue];
-      const twinkle = 0.65 + 0.35 * Math.sin(t * 0.02 + i);
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${r},${g},${b},${p.alpha * twinkle})`;
-      ctx.fill();
-
-      for (let j = i + 1; j < particles.length; j++) {
-        const q = particles[j];
-        const dx = p.x - q.x,
-          dy = p.y - q.y;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist < CONNECT_DIST) {
-          ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
-          ctx.lineTo(q.x, q.y);
-          ctx.strokeStyle = `rgba(${r},${g},${b},${(1 - dist / CONNECT_DIST) * 0.14})`;
-          ctx.lineWidth = 0.8;
-          ctx.stroke();
-        }
-      }
-    }
-
-    animId = requestAnimationFrame(draw);
-  }
-
-  function drawStatic() {
-    // Reduced-motion: render one calm frame, no animation loop.
-    ctx.clearRect(0, 0, W, H);
-    const rgb = themeRGB();
-    drawRoutes(rgb);
-    particles.forEach((p) => {
-      const [r, g, b] = rgb[p.hue];
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${r},${g},${b},${p.alpha})`;
-      ctx.fill();
-    });
-  }
-
-  resize();
-  init();
-
-  if (prefersReducedMotion) {
-    drawStatic();
-  } else {
-    draw();
-  }
-
-  window.addEventListener("resize", () => {
-    cancelAnimationFrame(animId);
-    resize();
-    init();
-    if (prefersReducedMotion) drawStatic();
-    else draw();
-  });
-
-  canvas.parentElement.addEventListener("mousemove", (e) => {
-    const rect = canvas.getBoundingClientRect();
-    pointer.x = e.clientX - rect.left;
-    pointer.y = e.clientY - rect.top;
-    pointer.active = true;
-  });
-  canvas.parentElement.addEventListener("mouseleave", () => {
-    pointer.active = false;
-  });
-})();
-
-/* ── CURSOR GLOW ── */
-const glow = document.getElementById("cursor-glow");
-document.addEventListener("mousemove", (e) => {
-  glow.style.left = e.clientX + "px";
-  glow.style.top = e.clientY + "px";
-});
-
-/* ── READING PROGRESS ── */
-const bar = document.getElementById("progress-bar");
-window.addEventListener("scroll", () => {
-  const doc = document.documentElement;
-  const pct = (doc.scrollTop / (doc.scrollHeight - doc.clientHeight)) * 100;
-  bar.style.width = pct + "%";
-});
-
-/* ── THEME TOGGLE ── */
-const themeBtn = document.getElementById("theme-toggle");
-
-function applyTheme(theme) {
-  document.documentElement.setAttribute("data-theme", theme);
-  themeBtn.innerHTML =
-    theme === "dark"
-      ? '<i class="fa fa-moon"></i>'
-      : '<i class="fa fa-sun"></i>';
+/* ---------- Theme (dark is the Signal default) ---------- */
+const themeBtn = $("#theme-toggle");
+function syncTheme() {
+  const dark = document.documentElement.dataset.theme !== "light";
+  themeBtn.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+  $('meta[name="theme-color"]').content = dark ? "#0c0e11" : "#eceeec";
 }
-
-(function initTheme() {
-  const saved = localStorage.getItem("theme");
-  applyTheme(saved === "light" ? "light" : "dark");
-})();
-
 themeBtn.addEventListener("click", () => {
-  const isDark = document.documentElement.getAttribute("data-theme") === "dark";
-  const next = isDark ? "light" : "dark";
-  applyTheme(next);
-  localStorage.setItem("theme", next);
+  const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem("theme", next); } catch (e) { /* private mode */ }
+  syncTheme();
+  readWaveColor();
+  terrain?.setTheme();
 });
+syncTheme();
 
-/* ── MOBILE NAV ── */
-const hamburger = document.getElementById("hamburger");
-const mobileNav = document.getElementById("mobile-nav");
-hamburger.addEventListener("click", () => {
-  const isOpen = mobileNav.classList.toggle("open");
-  hamburger.setAttribute("aria-expanded", isOpen ? "true" : "false");
+/* ---------- Nav: background once scrolled, current section, mobile menu ---------- */
+const nav = $("#nav");
+const navLinks = $$(".nav-links a");
+const sectionObserver = new IntersectionObserver((entries) => {
+  for (const e of entries) {
+    if (!e.isIntersecting) continue;
+    for (const a of navLinks) {
+      if (a.getAttribute("href") === `#${e.target.id}`) a.setAttribute("aria-current", "true");
+      else a.removeAttribute("aria-current");
+    }
+  }
+}, { rootMargin: "-45% 0px -50% 0px" });
+navLinks.forEach((a) => { const el = $(a.getAttribute("href")); if (el) sectionObserver.observe(el); });
+
+const menuBtn = $("#menu-btn");
+const mobileMenu = $("#mobile-menu");
+function setMenu(open) {
+  menuBtn.setAttribute("aria-expanded", String(open));
+  menuBtn.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+  mobileMenu.hidden = !open;
+  nav.classList.toggle("is-open", open);
+}
+menuBtn.addEventListener("click", () => setMenu(menuBtn.getAttribute("aria-expanded") !== "true"));
+mobileMenu.addEventListener("click", (e) => { if (e.target.closest("a")) setMenu(false); });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !mobileMenu.hidden) { setMenu(false); menuBtn.focus(); }
 });
-function closeMobileNav() {
-  mobileNav.classList.remove("open");
+matchMedia("(min-width: 1081px)").addEventListener("change", (e) => e.matches && setMenu(false));
+
+/* ---------- Reveals: short, once ---------- */
+const revealer = new IntersectionObserver((entries) => {
+  for (const e of entries) {
+    if (!e.isIntersecting) continue;
+    e.target.classList.add("in");
+    revealer.unobserve(e.target);
+  }
+}, { rootMargin: "0px 0px -8% 0px" });
+$$(".rv").forEach((el) => {
+  const sibs = [...el.parentElement.children].filter((c) => c.classList.contains("rv"));
+  const delay = Math.min(sibs.indexOf(el), 5) * 55;
+  el.style.transitionDelay = `${delay}ms`;
+  el.style.setProperty("--d", `${delay + 120}ms`);
+  revealer.observe(el);
+});
+// Rows inside one revealed list: the signal sweeps down them one after another.
+$$(".rows").forEach((ul) => [...ul.children].forEach((li, i) => li.style.setProperty("--d", `${180 + i * 70}ms`)));
+
+/* ---------- Hero numbers count up once ---------- */
+if (!reduce) {
+  const counters = $$("[data-count]");
+  const io = new IntersectionObserver(([e]) => {
+    if (!e.isIntersecting) return;
+    io.disconnect();
+    const t0 = performance.now();
+    const run = (now) => {
+      const k = clamp((now - t0) / 1100, 0, 1);
+      const ease = 1 - Math.pow(1 - k, 3);
+      counters.forEach((c) => { c.textContent = (+c.dataset.count * ease).toFixed(+(c.dataset.decimals || 0)); });
+      if (k < 1) requestAnimationFrame(run);
+    };
+    counters.forEach((c) => { c.textContent = "0"; });
+    requestAnimationFrame(run);
+  }, { threshold: 0.6 });
+  if (counters.length) io.observe(counters[0].closest("dl"));
 }
 
-/* ── BACK TO TOP ── */
-const backTop = document.getElementById("back-top");
-window.addEventListener("scroll", () => {
-  backTop.classList.toggle("visible", window.scrollY > 400);
-});
-backTop.addEventListener("click", () =>
-  window.scrollTo({ top: 0, behavior: "smooth" }),
-);
+/* ==========================================================================
+   Work rail: pinned while the cards slide past in 3D
+   ========================================================================== */
+const rail = $("#work");
+const track = $("#track");
+const cards = $$(".card", track);
+const railBar = $("#rail-bar");
+const railNow = $("#rail-now");
+const flatQuery = matchMedia("(max-height: 520px)");
+const railState = { p: 0, v: 0, travel: 0, flat: false };
 
-/* ── SCROLL ANIMATIONS ── */
-const fadeEls = document.querySelectorAll(".fade-in,.fade-in-l,.fade-in-r");
-const obs = new IntersectionObserver(
-  (entries) => {
-    entries.forEach((e) => {
-      if (e.isIntersecting) {
-        e.target.classList.add("visible");
-      }
-    });
-  },
-  { threshold: 0.1, rootMargin: "0px 0px -40px 0px" },
-);
-fadeEls.forEach((el) => obs.observe(el));
+function sizeRail() {
+  railState.flat = flatQuery.matches;
+  rail.classList.toggle("is-flat", railState.flat);
+  if (railState.flat) { rail.style.height = ""; railState.travel = 0; return; }
+  railState.travel = Math.max(0, track.scrollWidth - innerWidth);
+  rail.style.height = `${innerHeight + railState.travel}px`;
+}
+addEventListener("resize", sizeRail);
+flatQuery.addEventListener("change", sizeRail);
+document.fonts?.ready.then(sizeRail);
+sizeRail();
 
-/* ── COUNTER ANIMATION ── */
-const counters = document.querySelectorAll(".count");
-const counterObs = new IntersectionObserver(
-  (entries) => {
-    entries.forEach((entry) => {
-      if (!entry.isIntersecting) return;
-      const el = entry.target;
-      const target = +el.dataset.target;
-      let current = 0;
-      const step = target / 40;
-      const timer = setInterval(() => {
-        current += step;
-        if (current >= target) {
-          el.textContent = target;
-          clearInterval(timer);
-          return;
-        }
-        el.textContent = Math.floor(current);
-      }, 40);
-      counterObs.unobserve(el);
-    });
-  },
-  { threshold: 0.5 },
-);
-counters.forEach((c) => counterObs.observe(c));
+let lastRailP = 0;
+function drawRail(dt) {
+  if (railState.flat) { railState.p = 0; railState.v = 0; return; }
+  const r = rail.getBoundingClientRect();
+  const p = clamp(-r.top / Math.max(1, r.height - innerHeight), 0, 1);
+  railState.v += ((dt > 0 ? (p - lastRailP) / dt : 0) * 2 - railState.v) * 0.15;
+  lastRailP = p;
+  railState.p = p;
+  track.style.transform = `translate3d(${(-p * railState.travel).toFixed(1)}px,0,0)`;
+  railBar.style.transform = `scaleX(${p.toFixed(4)})`;
+  railNow.textContent = String(Math.min(cards.length, Math.round(p * (cards.length - 1)) + 1));
+  if (r.bottom < 0 || r.top > innerHeight) return;
+  const narrow = innerWidth < 700;
+  let front = null, best = 1;
+  for (const c of cards) {
+    const b = c.getBoundingClientRect();
+    const d = clamp((b.left + b.width / 2 - innerWidth / 2) / innerWidth, -1, 1);
+    c.style.transform = reduce ? "" : `rotateY(${(-d * (narrow ? 12 : 20)).toFixed(2)}deg) translateZ(${(-Math.abs(d) * 120).toFixed(1)}px)`;
+    c.style.opacity = (1 - Math.abs(d) * (narrow ? 0.7 : 0.45)).toFixed(3);
+    c.style.zIndex = String(100 - Math.round(Math.abs(d) * 100)); // the card in front is the one in the middle
+    if (Math.abs(d) < best) { best = Math.abs(d); front = c; }
+  }
+  hopRoute(best < 0.2 ? front : null);
+}
 
-/* ── CASE STUDY TABS ── */
-document.querySelectorAll(".tab-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document
-      .querySelectorAll(".tab-btn")
-      .forEach((b) => b.classList.remove("active"));
-    document
-      .querySelectorAll(".case-panel")
-      .forEach((p) => p.classList.remove("active"));
-    btn.classList.add("active");
-    const panel = document.getElementById("tab-" + btn.dataset.tab);
-    if (panel) panel.classList.add("active");
-  });
-});
+// A signal hops node to node along the route of the card in front: the same signal as on the terrain.
+let hopCard = null, hopT = 0;
+function hopRoute(card) {
+  if (card !== hopCard) {
+    if (hopCard) $$(".route li", hopCard).forEach((li) => li.classList.toggle("hit", false));
+    hopCard = card;
+    hopT = performance.now();
+  }
+  if (!card || reduce) return;
+  const hops = $$(".route li", card);
+  const k = Math.floor((performance.now() - hopT) / 520) % (hops.length + 2); // two beats of rest at the end
+  hops.forEach((li, i) => li.classList.toggle("hit", i === k));
+}
 
-/* ── COMMAND PALETTE ── */
-const cmdOverlay = document.getElementById("cmd-overlay");
-const cmdInput = document.getElementById("cmd-input");
-const cmdResults = document.getElementById("cmd-results");
+// Scroll the page so a given card sits in the middle of the rail.
+function scrollToCard(i) {
+  if (railState.flat) { cards[i].scrollIntoView({ behavior, block: "center", inline: "center" }); return; }
+  const top = rail.getBoundingClientRect().top + scrollY;
+  scrollTo({ top: top + (i / (cards.length - 1)) * (rail.offsetHeight - innerHeight), behavior });
+}
+// Tabbing into a card moves the rail to it.
+cards.forEach((c, i) => c.addEventListener("focusin", () => { if (!railState.flat) scrollToCard(i); }));
 
-const cmds = [
-  { label: "About — Hero", icon: "fa-home", href: "#home", cat: "Navigation" },
-  {
-    label: "Work — Impact Section",
-    icon: "fa-briefcase",
-    href: "#impact",
-    cat: "Navigation",
-  },
-  {
-    label: "Case Studies",
-    icon: "fa-folder-open",
-    href: "#cases",
-    cat: "Navigation",
-  },
-  {
-    label: "Tech Stack",
-    icon: "fa-layer-group",
-    href: "#stack",
-    cat: "Navigation",
-  },
-  { label: "AI Engineering", icon: "fa-robot", href: "#ai", cat: "Navigation" },
-  { label: "ERP / Frappe", icon: "fa-leaf", href: "#erp", cat: "Navigation" },
-  {
-    label: "Industrial Automation",
-    icon: "fa-industry",
-    href: "#industrial",
-    cat: "Navigation",
-  },
-  {
-    label: "Journey / Timeline",
-    icon: "fa-timeline",
-    href: "#timeline",
-    cat: "Navigation",
-  },
-  {
-    label: "Technical Articles / Blog",
-    icon: "fa-book-open",
-    href: "#blog",
-    cat: "Navigation",
-  },
-  { label: "Why Hire Me", icon: "fa-star", href: "#why", cat: "Navigation" },
-  {
-    label: "Contact",
-    icon: "fa-envelope",
-    href: "#contact",
-    cat: "Navigation",
-  },
-  {
-    label: "Download Resume",
-    icon: "fa-download",
-    action: "resume",
-    cat: "Actions",
-  },
-  {
-    label: "Schedule a Call",
-    icon: "fa-calendar",
-    href: "https://calendly.com/ayushkumar",
-    ext: true,
-    cat: "Actions",
-  },
-  {
-    label: "GitHub",
-    icon: "fab fa-github",
-    href: "https://github.com/ayushkr300",
-    ext: true,
-    cat: "Links",
-  },
-  {
-    label: "LinkedIn",
-    icon: "fab fa-linkedin",
-    href: "https://linkedin.com/in/ayush-kumar-07669930b",
-    ext: true,
-    cat: "Links",
-  },
-];
-
-function renderCmds(query) {
-  const filtered = query
-    ? cmds.filter((c) => c.label.toLowerCase().includes(query.toLowerCase()))
-    : cmds;
-  if (!filtered.length) {
-    cmdResults.innerHTML =
-      '<div class="cmd-item" style="color:var(--muted);justify-content:center">No results</div>';
+/* ==========================================================================
+   Skills: a patch bay. Six disciplines, each a wire with its skills as nodes.
+   A signal runs down one discipline at a time; pick one to hold it there.
+   ========================================================================== */
+const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const bay = $("#bay");
+const bayCols = $("#bay-cols");
+const bayRead = $("#bay-read");
+const GROUPS = $$(".bay-col", bayCols).map((col) => ({
+  col,
+  group: $(".bay-btn", col).textContent,
+  items: $$("li", col),
+}));
+let band = -1;
+function readBay(gi = band) {
+  if (gi < 0) {
+    bayRead.innerHTML = `<strong>Six disciplines, twenty-four skills.</strong> Pick one to isolate it.`;
     return;
   }
-
-  const grouped = {};
-  filtered.forEach((c) => {
-    if (!grouped[c.cat]) grouped[c.cat] = [];
-    grouped[c.cat].push(c);
+  const g = GROUPS[gi];
+  bayRead.innerHTML = `<strong>${escapeHtml(g.group)}</strong> · ${g.items.map((li) => escapeHtml(li.textContent)).join(", ")}`;
+}
+function setBand(g, toggle = true) {
+  band = toggle && band === g ? -1 : g;
+  bayCols.classList.toggle("filtered", band >= 0);
+  GROUPS.forEach((G, i) => {
+    G.col.classList.toggle("on", i === band);
+    $(".bay-btn", G.col).setAttribute("aria-pressed", String(i === band));
   });
+  bayT = performance.now();
+  readBay();
+}
+bayCols.addEventListener("click", (e) => {
+  const b = e.target.closest(".bay-btn");
+  if (b) setBand(+b.closest(".bay-col").dataset.g);
+});
+bayCols.addEventListener("pointerover", (e) => {
+  const col = e.target.closest(".bay-col");
+  if (col && band < 0) readBay(+col.dataset.g);
+});
+bayCols.addEventListener("pointerleave", () => readBay());
+readBay();
 
-  cmdResults.innerHTML = Object.entries(grouped)
-    .map(
-      ([cat, items]) =>
-        `<div class="cmd-section">${cat}</div>` +
-        items
-          .map(
-            (c) =>
-              `<div class="cmd-item" data-href="${c.href || ""}" data-action="${c.action || ""}" data-ext="${c.ext || ""}">
-        <i class="fa ${c.icon}"></i>${c.label}
-      </div>`,
-          )
-          .join(""),
-    )
-    .join("");
-
-  cmdResults.querySelectorAll(".cmd-item").forEach((item) => {
-    item.addEventListener("click", () => {
-      const href = item.dataset.href;
-      const action = item.dataset.action;
-      if (action === "resume") downloadResume();
-      else if (item.dataset.ext === "true")
-        window.open(href, "_blank", "noopener,noreferrer");
-      else if (href) {
-        document.querySelector(href)?.scrollIntoView({ behavior: "smooth" });
-      }
-      closeCmdPalette();
-    });
-  });
+let bayVisible = false, bayT = 0;
+new IntersectionObserver(([e]) => { bayVisible = e.isIntersecting; }).observe(bay);
+function drawBay(now) {
+  if (!bayVisible || reduce) return;
+  // 4 hops down a column, one beat of rest, then the next column (or the same one while it is picked)
+  const beat = Math.floor((now - bayT) / 420);
+  const gi = band >= 0 ? band : Math.floor(beat / 5) % GROUPS.length;
+  const k = beat % 5;
+  GROUPS.forEach((G, i) => G.items.forEach((li, j) => li.classList.toggle("hit", i === gi && j === k)));
 }
 
-function openCmdPalette() {
-  cmdOverlay.classList.add("open");
+/* ==========================================================================
+   Case studies: vertical tabs (WAI-ARIA, arrow keys) beside the open case
+   ========================================================================== */
+const tabs = $$(".ctab");
+const tabList = $(".ctabs");
+function selectTab(tab, { focus = false } = {}) {
+  for (const t of tabs) {
+    const on = t === tab;
+    t.setAttribute("aria-selected", String(on));
+    t.tabIndex = on ? 0 : -1;
+    const panel = document.getElementById(t.getAttribute("aria-controls"));
+    if (on && panel.hidden) {
+      panel.hidden = false;
+      if (!reduce) { panel.classList.toggle("is-entering", false); void panel.offsetWidth; panel.classList.add("is-entering"); }
+      $$(".scope", panel).forEach((sc) => sc._scope?.build());
+    } else if (!on) panel.hidden = true;
+  }
+  // On phones the tabs are a sideways strip: bring the chosen one into view.
+  if (tabList.scrollWidth > tabList.clientWidth) tabList.scrollTo({ left: tab.offsetLeft - 20, behavior });
+  if (focus) tab.focus();
+}
+tabs.forEach((tab, i) => {
+  tab.addEventListener("click", () => selectTab(tab));
+  tab.addEventListener("keydown", (e) => {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    let next = null;
+    if (step) next = tabs[(i + step + tabs.length) % tabs.length];
+    if (e.key === "Home") next = tabs[0];
+    if (e.key === "End") next = tabs[tabs.length - 1];
+    if (next) { e.preventDefault(); selectTab(next, { focus: true }); }
+  });
+});
+
+function openCase(id) {
+  const tab = document.getElementById(`tab-${id}`);
+  if (!tab) return;
+  selectTab(tab);
+  $("#cases").scrollIntoView({ behavior });
+  history.replaceState(null, "", `#case-${id}`);
+}
+$$("[data-case]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); openCase(a.dataset.case); }));
+if (location.hash.startsWith("#case-")) {
+  const tab = document.getElementById(`tab-${location.hash.slice(6)}`);
+  if (tab) selectTab(tab);
+}
+
+/* ==========================================================================
+   Scopes: the readings each instrument shows, drawn as a signal trace
+   with a packet running along it. The floor scope scrolls live.
+   ========================================================================== */
+const NS = "http://www.w3.org/2000/svg";
+const svgEl = (tag, attrs) => {
+  const el = document.createElementNS(NS, tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  return el;
+};
+const SCOPES = $$(".scope").map((host) => {
+  const vals = host.dataset.values.split(",").map(Number);
+  const live = host.hasAttribute("data-live");
+  const svg = svgEl("svg", { "aria-hidden": "true" });
+  const area = svgEl("path", { class: "area" });
+  const trace = svgEl("path", { class: "trace" });
+  const glow = svgEl("circle", { class: "packet-glow", r: 9 });
+  const dot = svgEl("circle", { class: "packet", r: 3.5 });
+  svg.append(area, trace);
+  const pts = live ? [] : vals.map(() => svgEl("circle", { class: "pt", r: 3 }));
+  svg.append(...pts, glow, dot);
+  host.append(svg);
+  const lo = Math.min(...vals) - 15, hi = 100;
+  // Smooth (cosine) interpolation between readings; live scopes wrap around.
+  const at = (u) => {
+    const n = vals.length, f = live ? ((u % n) + n) % n : clamp(u, 0, n - 1);
+    const k = Math.floor(f), t = f - k;
+    const a = vals[k % n], b = vals[live ? (k + 1) % n : Math.min(k + 1, n - 1)];
+    const m = (1 - Math.cos(t * Math.PI)) / 2;
+    return a + (b - a) * m;
+  };
+  const s = {
+    host, live, w: 0, h: 0, visible: false,
+    y(v) { return this.h - 6 - ((v - lo) / (hi - lo)) * (this.h - 18); },
+    build() {
+      this.w = host.clientWidth; this.h = host.clientHeight;
+      if (!this.w) return;
+      svg.setAttribute("viewBox", `0 0 ${this.w} ${this.h}`);
+      if (!live) {
+        this.path(0);
+        pts.forEach((c, i) => { c.setAttribute("cx", ((i / (vals.length - 1)) * this.w).toFixed(1)); c.setAttribute("cy", this.y(vals[i]).toFixed(1)); });
+      }
+    },
+    path(offset) {
+      const n = vals.length, span = live ? 8 : n - 1, steps = 64;
+      let d = "";
+      for (let j = 0; j <= steps; j++) {
+        const x = (j / steps) * this.w;
+        const u = (live ? offset : 0) + (j / steps) * span;
+        let v = at(u);
+        if (live && !reduce) v += Math.sin(u * 5.3 + offset * 0.7) * 1.6; // a little sensor noise
+        d += `${j ? "L" : "M"}${x.toFixed(1)},${this.y(v).toFixed(1)}`;
+      }
+      trace.setAttribute("d", d);
+      area.setAttribute("d", `${d}L${this.w},${this.h}L0,${this.h}Z`);
+    },
+    draw(now) {
+      if (!this.visible || !this.w) return;
+      const t = now / 1000;
+      if (live) this.path(reduce ? 0 : t * 0.9);
+      // the packet: rides the trace left to right, then rests a beat
+      const cycle = 3.2, k = reduce ? 1 : ((t % cycle) / cycle) * 1.15;
+      const u = clamp(k, 0, 1);
+      const x = u * this.w;
+      let y;
+      if (live) {
+        const span = 8, uu = (reduce ? 0 : t * 0.9) + u * span;
+        y = this.y(at(uu) + (reduce ? 0 : Math.sin(uu * 5.3 + t * 0.9 * 0.7) * 1.6));
+      } else y = this.y(at(u * (vals.length - 1)));
+      const show = k <= 1 ? "1" : "0";
+      for (const c of [glow, dot]) { c.setAttribute("cx", x.toFixed(1)); c.setAttribute("cy", y.toFixed(1)); c.style.opacity = show; }
+    },
+  };
+  host._scope = s;
+  new IntersectionObserver(([e]) => { s.visible = e.isIntersecting; if (s.visible && !s.w) s.build(); }).observe(host);
+  return s;
+});
+const rebuildScopes = () => SCOPES.forEach((s) => s.build());
+addEventListener("resize", rebuildScopes);
+document.fonts?.ready.then(rebuildScopes);
+const drawScopes = (now) => SCOPES.forEach((s) => s.draw(now));
+
+/* ==========================================================================
+   AI agent map: wires drawn between the real node boxes, packets on the wires
+   ========================================================================== */
+const agentMap = $("#agent-map");
+const wires = $("#agent-wires");
+const N = Object.fromEntries($$(".node", agentMap).map((n) => [n.dataset.n, n]));
+let agent = null, agentVisible = false;
+function buildAgent() {
+  const box = agentMap.getBoundingClientRect();
+  if (!box.width) return;
+  const r = (k) => {
+    const b = N[k].getBoundingClientRect();
+    return { l: b.left - box.left, r: b.right - box.left, t: b.top - box.top, b: b.bottom - box.top, cx: b.left - box.left + b.width / 2, cy: b.top - box.top + b.height / 2 };
+  };
+  const q = r("q"), llm = r("llm"), mcp = r("mcp"), router = r("router"), out = r("out");
+  const src = ["erp", "iot", "docs"].map(r);
+  const j1 = { x: (q.r + llm.l) / 2, y: q.cy };
+  const j2 = { x: (mcp.r + router.l) / 2, y: mcp.cy };
+  const mid1 = (mcp.b + src[0].t) / 2, mid2 = (src[0].b + out.t) / 2;
+  // Each wire: [path, node it lights when a packet arrives, seconds offset]
+  const defs = [
+    [`M${q.r},${q.cy}H${llm.l}`, "llm", 0],
+    [`M${j1.x},${j1.y}V${j2.y - 1}`, "mcp", 0.5],
+    [`M${router.l},${router.cy}H${mcp.r}`, "mcp", 1.4],
+    [`M${mcp.r},${mcp.cy}H${router.l}`, "router", 0.9],
+    ...src.map((sr, i) => [`M${j2.x},${mcp.b}V${mid1}H${sr.cx}V${sr.t}`, ["erp", "iot", "docs"][i], 1.3 + i * 0.15]),
+    ...src.map((sr, i) => [`M${sr.cx},${sr.b}V${mid2}H${out.cx}V${out.t}`, "out", 2.1 + i * 0.15]),
+  ];
+  wires.replaceChildren();
+  wires.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
+  agent = defs.map(([d, hit, off]) => {
+    const path = svgEl("path", { class: "wire", d });
+    const glow = svgEl("circle", { class: "packet-glow", r: 7 });
+    const dot = svgEl("circle", { class: "packet", r: 3 });
+    glow.style.opacity = dot.style.opacity = "0"; // hidden until the loop places them (never, with reduced motion)
+    wires.append(path, glow, dot);
+    return { path, glow, dot, len: path.getTotalLength(), hit: N[hit], off };
+  });
+}
+new IntersectionObserver(([e]) => { agentVisible = e.isIntersecting; if (agentVisible && !agent) buildAgent(); }).observe(agentMap);
+addEventListener("resize", () => { if (agent) buildAgent(); });
+document.fonts?.ready.then(() => { if (agent) buildAgent(); });
+function drawAgent(now) {
+  if (!agent || !agentVisible || reduce) return;
+  const cycle = 3.2, t = now / 1000, lit = new Set();
+  for (const w of agent) {
+    const k = ((t - w.off) % cycle + cycle) % cycle / 0.75; // each hop takes 0.75s, then the wire rests
+    const on = k <= 1;
+    if (on) {
+      const p = w.path.getPointAtLength(w.len * k);
+      for (const c of [w.glow, w.dot]) { c.setAttribute("cx", p.x.toFixed(1)); c.setAttribute("cy", p.y.toFixed(1)); }
+      if (k > 0.85) lit.add(w.hit);
+    }
+    w.glow.style.opacity = w.dot.style.opacity = on ? "1" : "0";
+  }
+  Object.values(N).forEach((n) => n.classList.toggle("hit", lit.has(n)));
+}
+
+/* ==========================================================================
+   Contact: the message field has a waveform that answers your typing
+   ========================================================================== */
+const wave = $("#wave");
+const wctx = wave.getContext("2d");
+let waveEnergy = 0, waveVisible = false, waveColor = "#ff7a3d";
+const readWaveColor = () => { waveColor = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || waveColor; };
+readWaveColor();
+new IntersectionObserver(([e]) => { waveVisible = e.isIntersecting; }).observe(wave);
+function drawWave(now) {
+  if (!waveVisible) return;
+  const dpr = Math.min(devicePixelRatio, 2), w = wave.clientWidth, h = wave.clientHeight;
+  if (!w) return;
+  if (wave.width !== Math.round(w * dpr)) { wave.width = Math.round(w * dpr); wave.height = Math.round(h * dpr); }
+  wctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  wctx.clearRect(0, 0, w, h);
+  const t = reduce ? 0 : now / 1000;
+  const a = 2 + waveEnergy * (h * 0.38);
+  const line = (alpha, phase, k) => {
+    wctx.beginPath();
+    for (let x = 0; x <= w; x += 3) {
+      const u = x / w, env = Math.sin(u * Math.PI);
+      const y = h / 2 + Math.sin(u * 26 + t * 5 + phase) * a * env * k + Math.sin(u * 61 - t * 8) * a * 0.25 * env * waveEnergy;
+      if (x) wctx.lineTo(x, y); else wctx.moveTo(x, y);
+    }
+    wctx.globalAlpha = alpha;
+    wctx.strokeStyle = waveColor;
+    wctx.lineWidth = 1.5;
+    wctx.stroke();
+  };
+  line(0.25, 1.2, 0.6);
+  line(0.9, 0, 1);
+  wctx.globalAlpha = 1;
+  waveEnergy *= reduce ? 0 : 0.965;
+}
+
+/* ---------- Page progress, timeline fill, back to top ---------- */
+const progress = $("#progress");
+const tl = $("#tl");
+const tlItems = $$(":scope > li", tl);
+const backTop = $("#back-top");
+function drawChrome() {
+  const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+  progress.style.transform = `scaleX(${(scrollY / max).toFixed(4)})`;
+  nav.classList.toggle("is-scrolled", scrollY > 8);
+  backTop.classList.toggle("is-visible", scrollY > innerHeight * 1.2);
+  const r = tl.getBoundingClientRect();
+  const k = clamp((innerHeight * 0.6 - r.top) / r.height, 0, 1);
+  tl.style.setProperty("--tl", k.toFixed(3));
+  tlItems.forEach((li) => li.classList.toggle("is-past", li.offsetTop <= k * r.height + 12));
+}
+
+/* ---------- One loop for page-side motion; it idles while the tab is hidden ---------- */
+{
+  let raf = 0, last = 0;
+  const tick = (now) => {
+    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    last = now;
+    drawRail(dt);
+    drawBay(now);
+    drawScopes(now);
+    drawAgent(now);
+    drawWave(now);
+    drawChrome();
+    raf = requestAnimationFrame(tick);
+  };
+  const start = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else start();
+  });
+  start();
+}
+
+/* ==========================================================================
+   Command palette — instant, keyboard-first
+   ========================================================================== */
+const cmd = $("#cmd");
+const cmdInput = $("#cmd-input");
+const cmdResults = $("#cmd-results");
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+$("#cmd-kbd").textContent = isMac ? "⌘K" : "Ctrl K";
+
+const COMMANDS = [
+  { label: "About", hint: "Top", cat: "Navigation", href: "#top" },
+  { label: "Work — what I’ve built", cat: "Navigation", href: "#work" },
+  { label: "Case studies", cat: "Navigation", href: "#cases" },
+  { label: "Tech stack", cat: "Navigation", href: "#stack" },
+  { label: "AI engineering", cat: "Navigation", href: "#ai" },
+  { label: "ERP / Frappe", cat: "Navigation", href: "#erp" },
+  { label: "Industrial automation", cat: "Navigation", href: "#industrial" },
+  { label: "About me", cat: "Navigation", href: "#about" },
+  { label: "Journey / timeline", cat: "Navigation", href: "#timeline" },
+  { label: "Technical articles", hint: "Blog", cat: "Navigation", href: "#blog" },
+  { label: "Why hire me", cat: "Navigation", href: "#why" },
+  { label: "Contact", cat: "Navigation", href: "#contact" },
+  ...cards.map((c, i) => ({ label: $("h3", c).textContent, hint: $(".metric", c).textContent, cat: "Projects", card: i })),
+  ...GROUPS.map((g, i) => ({ label: g.group, hint: g.items.map((li) => li.textContent).join(", "), cat: "Skills", group: i })),
+  ...$$("[data-post]").map((a) => ({ label: a.textContent, hint: a.closest(".post").querySelector("time").textContent, cat: "Articles", post: a.dataset.post })),
+  { label: "Try the ERP assistant demo", cat: "Actions", action: "bot" },
+  { label: "Download resume", cat: "Actions", action: "resume" },
+  { label: "Switch theme", cat: "Actions", action: "theme" },
+  { label: "Schedule a call", hint: "Calendly", cat: "Actions", href: LINKS.calendly, ext: true },
+  { label: "Email", hint: "kunalayush30@gmail.com", cat: "Links", href: LINKS.email, ext: true },
+  { label: "GitHub", hint: "ayushkr300", cat: "Links", href: LINKS.github, ext: true },
+  { label: "LinkedIn", cat: "Links", href: LINKS.linkedin, ext: true },
+];
+let cmdItems = [];
+let cmdIndex = 0;
+
+function renderCmds(q) {
+  const query = q.trim().toLowerCase();
+  const list = query ? COMMANDS.filter((c) => `${c.label} ${c.hint || ""} ${c.cat}`.toLowerCase().includes(query)) : COMMANDS;
+  cmdResults.replaceChildren();
+  cmdItems = [];
+  cmdIndex = 0;
+  if (!list.length) {
+    const p = document.createElement("p");
+    p.className = "cmd-empty";
+    p.textContent = `Nothing matches “${q}”. Try “ERP”, “AI” or “contact”.`;
+    cmdResults.append(p);
+    cmdInput.removeAttribute("aria-activedescendant");
+    return;
+  }
+  let lastCat = "";
+  list.forEach((c, i) => {
+    if (c.cat !== lastCat) {
+      const h = document.createElement("div");
+      h.className = "cmd-section";
+      h.setAttribute("role", "presentation");
+      h.textContent = c.cat;
+      cmdResults.append(h);
+      lastCat = c.cat;
+    }
+    const item = document.createElement("div");
+    item.className = "cmd-item";
+    item.id = `cmd-opt-${i}`;
+    item.setAttribute("role", "option");
+    item.textContent = c.label;
+    if (c.hint) { const s = document.createElement("small"); s.textContent = c.hint; item.append(s); }
+    item.addEventListener("click", () => runCmd(c));
+    item.addEventListener("pointermove", () => highlight(i));
+    cmdResults.append(item);
+    cmdItems.push({ el: item, c });
+  });
+  highlight(0);
+}
+function highlight(i) {
+  cmdIndex = i;
+  cmdItems.forEach((it, j) => it.el.setAttribute("aria-selected", String(j === i)));
+  const el = cmdItems[i]?.el;
+  if (el) { cmdInput.setAttribute("aria-activedescendant", el.id); el.scrollIntoView({ block: "nearest" }); }
+}
+function runCmd(c) {
+  cmd.close();
+  if (c.action === "resume") return downloadResume();
+  if (c.action === "theme") return themeBtn.click();
+  if (c.action === "bot") return setBot(true);
+  if (c.post) return openArticle(c.post);
+  if (c.ext) return c.href.startsWith("mailto:") ? (location.href = c.href) : window.open(c.href, "_blank", "noopener");
+  if (c.card !== undefined) return scrollToCard(c.card);
+  if (c.group !== undefined) { setBand(c.group, false); $("#stack").scrollIntoView({ behavior }); return; }
+  $(c.href)?.scrollIntoView({ behavior });
+}
+function openCmd() {
+  if (cmd.open) return;
   cmdInput.value = "";
   renderCmds("");
+  cmd.showModal();
   cmdInput.focus();
 }
-function closeCmdPalette() {
-  cmdOverlay.classList.remove("open");
-}
-
-document.getElementById("open-cmd").addEventListener("click", openCmdPalette);
-cmdOverlay.addEventListener("click", (e) => {
-  if (e.target === cmdOverlay) closeCmdPalette();
-});
+$("#open-cmd").addEventListener("click", openCmd);
 cmdInput.addEventListener("input", () => renderCmds(cmdInput.value));
+cmdInput.addEventListener("keydown", (e) => {
+  if (!cmdItems.length) return;
+  if (e.key === "ArrowDown") { e.preventDefault(); highlight((cmdIndex + 1) % cmdItems.length); }
+  if (e.key === "ArrowUp") { e.preventDefault(); highlight((cmdIndex - 1 + cmdItems.length) % cmdItems.length); }
+  if (e.key === "Enter") { e.preventDefault(); runCmd(cmdItems[cmdIndex].c); }
+});
+cmd.addEventListener("click", (e) => { if (e.target === cmd) cmd.close(); });
 document.addEventListener("keydown", (e) => {
-  if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
     e.preventDefault();
-    openCmdPalette();
+    cmd.open ? cmd.close() : openCmd();
   }
-  if (e.key === "Escape") closeCmdPalette();
 });
 
-/* ── CONTACT FORM ── */
-const contactForm = document.getElementById("contact-form");
-
-if (contactForm) {
-  contactForm.addEventListener("submit", async function (e) {
-    e.preventDefault();
-
-    let valid = true;
-
-    const name = document.getElementById("cf-name");
-    const email = document.getElementById("cf-email");
-    const msg = document.getElementById("cf-msg");
-
-    document.querySelectorAll(".form-error").forEach((el) => {
-      el.style.display = "none";
-    });
-    [name, email, msg].forEach((el) =>
-      el.setAttribute("aria-invalid", "false"),
-    );
-
-    // Validation
-    if (!name.value.trim()) {
-      document.getElementById("err-name").style.display = "block";
-      name.setAttribute("aria-invalid", "true");
-      valid = false;
-    }
-
-    if (!email.value.match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)) {
-      document.getElementById("err-email").style.display = "block";
-      email.setAttribute("aria-invalid", "true");
-      valid = false;
-    }
-
-    if (!msg.value.trim()) {
-      document.getElementById("err-msg").style.display = "block";
-      msg.setAttribute("aria-invalid", "true");
-      valid = false;
-    }
-
-    if (!valid) {
-      const firstInvalid = contactForm.querySelector('[aria-invalid="true"]');
-      if (firstInvalid) firstInvalid.focus();
-      return;
-    }
-
-    // Loading State
-    const submitBtn = this.querySelector('button[type="submit"]');
-
-    const originalText = submitBtn.innerHTML;
-    submitBtn.disabled = true;
-    submitBtn.innerHTML = "Sending...";
-
-    try {
-      await emailjs.send("service_64j4on4", "template_8sqjxyo", {
-        to_email: "kunalayush30@gmail.com",
-        from_name: name.value,
-        from_email: email.value,
-        message: msg.value,
-        reply_to: email.value,
-      });
-
-      this.reset();
-
-      this.style.display = "none";
-
-      const success = document.getElementById("form-success");
-
-      if (success) {
-        success.style.display = "block";
-      } else {
-        alert("Message sent successfully!");
-      }
-    } catch (error) {
-      console.error("Email Error:", error);
-
-      alert("Unable to send message right now. Please try again later.");
-    } finally {
-      submitBtn.disabled = false;
-      submitBtn.innerHTML = originalText;
-    }
-  });
-}
-
-/* ── RESUME DOWNLOAD ── */
 function downloadResume() {
-  const link = document.createElement("a");
-
-  // Path to your PDF file
-  link.href = "./Ayush_Kumar 2.pdf";
-  // File name users will see when downloading
-  link.download = "Ayush_Kumar_Resume.pdf";
-
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  const a = document.createElement("a");
+  a.href = RESUME.href;
+  a.download = RESUME.name;
+  document.body.append(a);
+  a.click();
+  a.remove();
 }
-/* ── TYPING ANIMATION in terminal (subtle re-run) ── */
-// Terminal is already pre-rendered for instant load; no JS needed
 
-/* ── SMOOTH NAV ACTIVE STATE ── */
-const sections = document.querySelectorAll("section[id]");
-const navLinks = document.querySelectorAll(".nav-links a");
-const navObs = new IntersectionObserver(
-  (entries) => {
-    entries.forEach((e) => {
-      if (e.isIntersecting) {
-        navLinks.forEach((link) => {
-          link.style.color =
-            link.getAttribute("href") === "#" + e.target.id
-              ? "var(--heading)"
-              : "";
-        });
-      }
+/* ==========================================================================
+   Contact form — EmailJS, loaded only when someone starts writing
+   ========================================================================== */
+const EMAILJS = {
+  src: "https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js",
+  publicKey: "18uU9YrHdrW5VRbzX",
+  service: "service_64j4on4",
+  template: "template_8sqjxyo",
+  to: "kunalayush30@gmail.com",
+};
+let emailjsReady = null;
+function loadEmailJS() {
+  if (emailjsReady) return emailjsReady;
+  emailjsReady = new Promise((resolve, reject) => {
+    if (window.emailjs) return resolve(window.emailjs);
+    const s = document.createElement("script");
+    s.src = EMAILJS.src;
+    s.async = true;
+    s.onload = () => { window.emailjs.init({ publicKey: EMAILJS.publicKey }); resolve(window.emailjs); };
+    s.onerror = () => { emailjsReady = null; reject(new Error("EmailJS failed to load")); };
+    document.head.append(s);
+  });
+  return emailjsReady;
+}
+
+const form = $("#contact-form");
+form.addEventListener("focusin", () => loadEmailJS().catch(() => {}), { once: true });
+form.addEventListener("input", () => { waveEnergy = Math.min(1, waveEnergy + 0.35); });
+const fields = {
+  name: { el: $("#cf-name"), err: $("#err-name"), ok: (v) => v.trim().length > 0 },
+  email: { el: $("#cf-email"), err: $("#err-email"), ok: (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) },
+  msg: { el: $("#cf-msg"), err: $("#err-msg"), ok: (v) => v.trim().length > 0 },
+};
+function check(f) {
+  const valid = f.ok(f.el.value);
+  f.el.setAttribute("aria-invalid", String(!valid));
+  f.err.hidden = valid;
+  return valid;
+}
+// Validate after the first blur, then live — never while someone is mid-typing a fresh field.
+Object.values(fields).forEach((f) => {
+  f.el.addEventListener("blur", () => { if (f.el.value) check(f); });
+  f.el.addEventListener("input", () => { if (f.el.getAttribute("aria-invalid") === "true") check(f); });
+});
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("#form-error").hidden = true;
+  const results = Object.values(fields).map(check);
+  if (results.includes(false)) {
+    Object.values(fields).find((f) => f.el.getAttribute("aria-invalid") === "true")?.el.focus();
+    return;
+  }
+  const btn = $('button[type="submit"]', form);
+  const label = $(".btn-label", btn);
+  btn.disabled = true;
+  label.textContent = "Sending…";
+  try {
+    const emailjs = await loadEmailJS();
+    await emailjs.send(EMAILJS.service, EMAILJS.template, {
+      to_email: EMAILJS.to,
+      from_name: fields.name.el.value,
+      from_email: fields.email.el.value,
+      enquiry_type: $("#cf-type").value,
+      message: fields.msg.el.value,
+      reply_to: fields.email.el.value,
     });
-  },
-  { threshold: 0.5 },
-);
-sections.forEach((s) => navObs.observe(s));
+    // The ground answers: a wide pulse from below the form.
+    const r = btn.getBoundingClientRect();
+    terrain?.pulse(r.left + r.width / 2, innerHeight * 0.85, 1.6);
+    waveEnergy = 1;
+    form.reset();
+    form.hidden = true;
+    const success = $("#form-success");
+    success.hidden = false;
+    $("h3", success).focus();
+  } catch (err) {
+    console.error("Email error:", err);
+    $("#form-error").hidden = false;
+  } finally {
+    btn.disabled = false;
+    label.textContent = "Send message";
+  }
+});
 
-/* ── DYNAMIC FOOTER YEAR ── */
-const yearSpan = document.getElementById("current-year");
-if (yearSpan) {
-  yearSpan.textContent = new Date().getFullYear();
+/* ==========================================================================
+   Terrain: loaded after first paint, never on Save-Data or without WebGL
+   ========================================================================== */
+function canUseWebGL() {
+  if (navigator.connection?.saveData) return false;
+  try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); }
+  catch (e) { return false; }
+}
+if (canUseWebGL()) {
+  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 150));
+  idle(async () => {
+    try {
+      const [THREE, { createTerrain }] = await Promise.all([import("../vendor/three.module.min.js"), import("./terrain.js")]);
+      terrain = createTerrain(THREE, $("#terrain"), { reduce, getRail: () => railState });
+      if (!reduce) {
+        const hint = $("#hero-hint");
+        $("#hero-hint-text").textContent = fine
+          ? "Scroll to fly over the signal. Click the ground to send a pulse."
+          : "Scroll to fly over the signal. Tap the ground to send a pulse.";
+        hint.hidden = false;
+      }
+    } catch (err) {
+      console.warn("Terrain fell back to the flat background:", err);
+    }
+  }, { timeout: 1200 });
 }
 
-/* ── BLOG ARTICLES: content, modal, likes & comments ──
-   Likes use localStorage (per-browser). If a public GitHub repo with
-   Discussions is configured (see GISCUS_CONFIG below), real shared
-   comments + reactions are loaded from Giscus; otherwise a local
-   comment box (also localStorage) is shown so the page still works
-   out of the box. */
-
+/* ==========================================================================
+   Blog: each row opens its article in the reader (a native <dialog>).
+   Likes are kept in this browser. Comments use Giscus once it is configured,
+   otherwise a comment box that is also kept in this browser.
+   ========================================================================== */
 const GISCUS_CONFIG = {
   enabled: false, // flip to true once the fields below are filled in
   repo: "ayushkr300/REPLACE_WITH_REPO", // "username/repo" — must be public
@@ -686,13 +731,12 @@ const GISCUS_CONFIG = {
   categoryId: "",
 };
 
-const blogArticles = {
+const ARTICLES = {
   "mcp-chatbot": {
     tag: "AI · MCP · ERPNext",
     read: "7 min read",
     date: "June 2025",
-    title:
-      "How I Built an AI Chatbot for ERPNext Using the Model Context Protocol",
+    title: "How I Built an AI Chatbot for ERPNext Using the Model Context Protocol",
     topics: ["Python", "MCP", "OpenAI", "Frappe"],
     body: `
       <p>Most "AI for your ERP" demos follow the same shape: bolt a chat widget onto the corner of the screen, wire it to a single API key, and call it done. It looks impressive in a five-minute demo and falls apart the moment a real user asks something the prompt wasn't written for — or worse, asks for something they don't have permission to see.</p>
@@ -721,8 +765,7 @@ const blogArticles = {
     tag: "Industrial · IoT · AWS",
     read: "5 min read",
     date: "May 2025",
-    title:
-      "Factory Floor to Cloud: Designing Real-Time IoT Data Pipelines for Manufacturing",
+    title: "Factory Floor to Cloud: Designing Real-Time IoT Data Pipelines for Manufacturing",
     topics: ["AWS Lambda", "S3", "React", "IoT"],
     body: `
       <p>Our KUKA welding robots generate a steady stream of operational data — weld time, arc voltage, wire feed speed — every single shift. Before this project, that data lived in proprietary machine logs that nobody looked at unless something had already gone wrong. Quality review meant manually tracing a defect back through hours of unstructured exports. That's slow, and it's the kind of process that only catches problems after they've already shipped.</p>
@@ -748,8 +791,7 @@ const blogArticles = {
     tag: "ERPNext · Frappe · Architecture",
     read: "6 min read",
     date: "April 2025",
-    title:
-      "Why ERPNext Custom Apps Beat Monkey-Patching: An Upgrade-Safe Approach",
+    title: "Why ERPNext Custom Apps Beat Monkey-Patching: An Upgrade-Safe Approach",
     topics: ["ERPNext", "Frappe", "Python", "Architecture"],
     body: `
       <p>After deploying 8+ custom modules to production ERPNext instances, I've settled on one rule that I don't break: never touch ERPNext core. It's tempting in the moment — a quick edit to a core file feels faster than scaffolding a whole new app — and it is faster, right up until the next <code>bench update</code> silently reverts your change or breaks in a way that takes an afternoon to trace back to a two-line edit from six months ago.</p>
@@ -771,320 +813,132 @@ const blogArticles = {
   },
 };
 
-let blogModalLastFocused = null;
+const reader = $("#reader");
+const readerBody = $("#reader-body");
+const readerScroll = $("#reader-scroll");
+const readerProgress = $("#reader-progress");
+const readStore = (key) => { try { return JSON.parse(localStorage.getItem(key) || "{}"); } catch (e) { return {}; } };
+const writeStore = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* private mode */ } };
+const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/></svg>';
+let readerReturn = null;
 
-function renderBlogArticle(slug) {
-  const data = blogArticles[slug];
-  if (!data) return;
-
-  const modal = document.getElementById("blog-modal");
-  const modalBody = document.getElementById("blog-modal-body");
-  if (!modal || !modalBody) return;
-
-  // Remember whatever had focus (the blog card / key press) so it can be
-  // restored when the modal closes — required for proper keyboard a11y.
-  blogModalLastFocused = document.activeElement;
-
-  modalBody.innerHTML = `
-    <div class="blog-modal-header">
-      <span class="blog-tag">${data.tag}</span>
-      <span class="blog-read"><i class="fa fa-clock"></i> ${data.read}</span>
+function openArticle(slug, { push = true } = {}) {
+  const a = ARTICLES[slug];
+  if (!a) return;
+  readerReturn = document.activeElement;
+  readerBody.innerHTML = `
+    <p class="reader-tag">${escapeHtml(a.tag)}</p>
+    <h2 id="reader-title">${escapeHtml(a.title)}</h2>
+    <p class="reader-meta"><span>${escapeHtml(a.date)}</span><span>${escapeHtml(a.read)}</span></p>
+    <div class="prose-long">${a.body}</div>
+    <ul class="inline-list" aria-label="Topics" style="margin-top:28px">${a.topics.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>
+    <div class="reader-foot">
+      <button class="like" id="like" type="button" aria-pressed="false">${HEART}<span id="like-count">0</span><span class="sr">likes</span></button>
+      <span class="like-note">Likes are saved in this browser</span>
     </div>
-    <h2 class="blog-modal-title" id="blog-modal-heading">${data.title}</h2>
-    <div class="blog-modal-meta"><i class="fa fa-calendar"></i> ${data.date}</div>
-    <div class="blog-modal-body-text">${data.body}</div>
-    <div class="blog-topics blog-modal-topics">
-      ${data.topics.map((t) => `<span>${t}</span>`).join("")}
-    </div>
-    <div class="blog-engagement">
-      <button class="blog-like-btn" id="blog-like-btn" data-slug="${slug}">
-        <i class="fa fa-heart"></i> <span id="blog-like-count">0</span>
-      </button>
-      <span class="blog-like-hint">Liked locally in your browser</span>
-    </div>
-    <div class="blog-comments" id="blog-comments-mount"></div>
-  `;
-
-  setupLikeButton(slug);
+    <section class="comments" id="comments" aria-labelledby="comments-title"></section>`;
+  setupLike(slug);
   setupComments(slug);
-
-  modal.classList.add("open");
-  modal.setAttribute("aria-hidden", "false");
-  document.body.style.overflow = "hidden";
-
-  // BUG FIX (part 2): a display:none element silently retains its old
-  // scroll offset and re-applies it once it becomes visible again, even
-  // if scrollTop was set to 0 while still hidden. So the reset has to
-  // happen on the next frame, *after* the "open" class has actually made
-  // the modal visible — otherwise the browser overwrites it right back.
-  requestAnimationFrame(() => {
-    modalBody.scrollTop = 0;
-  });
-
-  // Focus management: move focus into the dialog and trap Tab navigation
-  // inside it while open, per standard modal a11y practice.
-  const closeBtn = document.getElementById("blog-modal-close");
-  if (closeBtn) closeBtn.focus();
-  document.addEventListener("keydown", trapBlogModalFocus);
+  if (!reader.open) reader.showModal();
+  readerScroll.scrollTop = 0;
+  readerProgress.style.transform = "scaleX(0)";
+  $("#reader-close").focus();
+  if (push) history.replaceState(null, "", `#post-${slug}`);
 }
+function closeArticle() { if (reader.open) reader.close(); }
+reader.addEventListener("close", () => {
+  if (location.hash.startsWith("#post-")) history.replaceState(null, "", "#blog");
+  if (readerReturn && document.contains(readerReturn)) readerReturn.focus();
+  readerReturn = null;
+});
+$("#reader-close").addEventListener("click", closeArticle);
+reader.addEventListener("click", (e) => { if (e.target === reader) closeArticle(); });
+readerScroll.addEventListener("scroll", () => {
+  const max = Math.max(1, readerScroll.scrollHeight - readerScroll.clientHeight);
+  readerProgress.style.transform = `scaleX(${(readerScroll.scrollTop / max).toFixed(4)})`;
+}, { passive: true });
+$$("[data-post]").forEach((link) => link.addEventListener("click", (e) => { e.preventDefault(); openArticle(link.dataset.post); }));
+if (location.hash.startsWith("#post-")) openArticle(location.hash.slice(6), { push: false });
 
-function trapBlogModalFocus(e) {
-  if (e.key !== "Tab") return;
-  const modal = document.getElementById("blog-modal");
-  if (!modal || !modal.classList.contains("open")) return;
-
-  const focusable = modal.querySelectorAll(
-    'button, a[href], input, textarea, select, [tabindex]:not([tabindex="-1"])',
-  );
-  if (!focusable.length) return;
-  const first = focusable[0];
-  const last = focusable[focusable.length - 1];
-
-  if (e.shiftKey && document.activeElement === first) {
-    e.preventDefault();
-    last.focus();
-  } else if (!e.shiftKey && document.activeElement === last) {
-    e.preventDefault();
-    first.focus();
-  }
-}
-
-function closeBlogModal() {
-  const modal = document.getElementById("blog-modal");
-  const modalBody = document.getElementById("blog-modal-body");
-  if (!modal) return;
-  modal.classList.remove("open");
-  modal.setAttribute("aria-hidden", "true");
-  document.body.style.overflow = "";
-  document.removeEventListener("keydown", trapBlogModalFocus);
-
-  // Reset scroll defensively too, in case open is ever triggered
-  // programmatically without going through renderBlogArticle.
-  if (modalBody) modalBody.scrollTop = 0;
-
-  // Return focus to whatever opened the modal (the blog card), so
-  // keyboard users don't lose their place on the page.
-  if (
-    blogModalLastFocused &&
-    typeof blogModalLastFocused.focus === "function"
-  ) {
-    blogModalLastFocused.focus();
-  }
-  blogModalLastFocused = null;
-}
-
-/* Likes — localStorage, per browser */
-function getLikeStore() {
-  try {
-    return JSON.parse(localStorage.getItem("blogLikes") || "{}");
-  } catch (e) {
-    return {};
-  }
-}
-
-function setupLikeButton(slug) {
-  const btn = document.getElementById("blog-like-btn");
-  const countEl = document.getElementById("blog-like-count");
-  if (!btn || !countEl) return;
-
-  const store = getLikeStore();
-  const entry = store[slug] || { count: 0, likedByMe: false };
-  countEl.textContent = entry.count;
-  btn.classList.toggle("liked", entry.likedByMe);
-
+function setupLike(slug) {
+  const btn = $("#like");
+  const count = $("#like-count");
+  const paint = () => {
+    const e = readStore("blogLikes")[slug] || { count: 0, likedByMe: false };
+    count.textContent = String(e.count);
+    btn.setAttribute("aria-pressed", String(e.likedByMe));
+  };
+  paint();
   btn.addEventListener("click", () => {
-    const store = getLikeStore();
-    const entry = store[slug] || { count: 0, likedByMe: false };
-    if (entry.likedByMe) {
-      entry.count = Math.max(0, entry.count - 1);
-      entry.likedByMe = false;
-    } else {
-      entry.count += 1;
-      entry.likedByMe = true;
-    }
-    store[slug] = entry;
-    localStorage.setItem("blogLikes", JSON.stringify(store));
-    countEl.textContent = entry.count;
-    btn.classList.toggle("liked", entry.likedByMe);
+    const store = readStore("blogLikes");
+    const e = store[slug] || { count: 0, likedByMe: false };
+    e.count = e.likedByMe ? Math.max(0, e.count - 1) : e.count + 1;
+    e.likedByMe = !e.likedByMe;
+    store[slug] = e;
+    writeStore("blogLikes", store);
+    paint();
   });
 }
 
-/* Comments — Giscus if configured, else a local fallback box (localStorage) */
 function setupComments(slug) {
-  const mount = document.getElementById("blog-comments-mount");
-  if (!mount) return;
-
-  if (
-    GISCUS_CONFIG.enabled &&
-    GISCUS_CONFIG.repo &&
-    GISCUS_CONFIG.repoId &&
-    GISCUS_CONFIG.categoryId
-  ) {
-    mount.innerHTML = `<h4 class="blog-comments-title">Discussion</h4><div class="giscus-mount"></div>`;
-    const script = document.createElement("script");
-    script.src = "https://giscus.app/client.js";
-    script.setAttribute("data-repo", GISCUS_CONFIG.repo);
-    script.setAttribute("data-repo-id", GISCUS_CONFIG.repoId);
-    script.setAttribute("data-category", GISCUS_CONFIG.category);
-    script.setAttribute("data-category-id", GISCUS_CONFIG.categoryId);
-    script.setAttribute("data-mapping", "specific");
-    script.setAttribute("data-term", slug);
-    script.setAttribute("data-strict", "1");
-    script.setAttribute("data-reactions-enabled", "1");
-    script.setAttribute("data-emit-metadata", "0");
-    script.setAttribute("data-input-position", "top");
-    script.setAttribute(
-      "data-theme",
-      document.documentElement.getAttribute("data-theme") === "light"
-        ? "light"
-        : "dark_dimmed",
-    );
-    script.setAttribute("crossorigin", "anonymous");
-    script.async = true;
-    mount.querySelector(".giscus-mount").appendChild(script);
+  const mount = $("#comments");
+  if (GISCUS_CONFIG.enabled && GISCUS_CONFIG.repo && GISCUS_CONFIG.repoId && GISCUS_CONFIG.categoryId) {
+    mount.innerHTML = `<h3 id="comments-title">Discussion</h3><div class="giscus-mount"></div>`;
+    const s = document.createElement("script");
+    s.src = "https://giscus.app/client.js";
+    const attrs = {
+      "data-repo": GISCUS_CONFIG.repo, "data-repo-id": GISCUS_CONFIG.repoId,
+      "data-category": GISCUS_CONFIG.category, "data-category-id": GISCUS_CONFIG.categoryId,
+      "data-mapping": "specific", "data-term": slug, "data-strict": "1", "data-reactions-enabled": "1",
+      "data-emit-metadata": "0", "data-input-position": "top",
+      "data-theme": document.documentElement.dataset.theme === "light" ? "light" : "dark_dimmed",
+      crossorigin: "anonymous",
+    };
+    for (const k in attrs) s.setAttribute(k, attrs[k]);
+    s.async = true;
+    $(".giscus-mount", mount).append(s);
     return;
   }
-
-  // Local fallback: comments stored per-browser in localStorage
   mount.innerHTML = `
-    <h4 class="blog-comments-title">Comments</h4>
-    <p class="blog-comments-note">Comments are saved in your browser on this device — they won't appear for other visitors yet.</p>
+    <h3 id="comments-title">Comments</h3>
+    <p class="comments-note">Comments are saved in your browser on this device — they won’t appear for other visitors yet.</p>
     <form class="comment-form" id="comment-form">
-      <input type="text" id="comment-name" placeholder="Your name" required />
-      <textarea id="comment-text" placeholder="Share a thought..." required></textarea>
-      <button type="submit" class="btn-primary"><i class="fa fa-paper-plane"></i> Post comment</button>
+      <label class="sr" for="comment-name">Your name</label>
+      <input type="text" id="comment-name" placeholder="Your name" autocomplete="name" required />
+      <label class="sr" for="comment-text">Comment</label>
+      <textarea id="comment-text" placeholder="Share a thought…" required></textarea>
+      <button type="submit" class="btn btn-ghost btn-small">Post comment</button>
     </form>
-    <div class="comment-list" id="comment-list"></div>
-  `;
-
-  function getCommentStore() {
-    try {
-      return JSON.parse(localStorage.getItem("blogComments") || "{}");
-    } catch (e) {
-      return {};
-    }
-  }
-
-  function renderComments() {
-    const store = getCommentStore();
-    const list = store[slug] || [];
-    const listEl = document.getElementById("comment-list");
-    if (!listEl) return;
-    if (!list.length) {
-      listEl.innerHTML = `<p class="comment-empty">No comments yet — be the first to share a thought.</p>`;
-      return;
-    }
-    listEl.innerHTML = list
-      .map(
-        (c) => `
-        <div class="comment-item">
-          <div class="comment-avatar">${(c.name || "?").trim().charAt(0).toUpperCase()}</div>
-          <div class="comment-body">
-            <div class="comment-meta"><strong>${escapeHtml(c.name)}</strong><span>${c.date}</span></div>
-            <p>${escapeHtml(c.text)}</p>
-          </div>
-        </div>`,
-      )
-      .join("");
-  }
-
-  function escapeHtml(str) {
-    const div = document.createElement("div");
-    div.textContent = str || "";
-    return div.innerHTML;
-  }
-
-  renderComments();
-
-  const form = document.getElementById("comment-form");
-  form.addEventListener("submit", (e) => {
+    <ol class="comment-list" id="comment-list"></ol>`;
+  const list = $("#comment-list");
+  const render = () => {
+    const items = readStore("blogComments")[slug] || [];
+    list.innerHTML = items.length
+      ? items.map((c) => `<li><b>${escapeHtml(c.name)}</b><time>${escapeHtml(c.date)}</time><p>${escapeHtml(c.text)}</p></li>`).join("")
+      : `<li class="comment-empty">No comments yet — be the first to share a thought.</li>`;
+  };
+  render();
+  $("#comment-form").addEventListener("submit", (e) => {
     e.preventDefault();
-    const name = document.getElementById("comment-name").value.trim();
-    const text = document.getElementById("comment-text").value.trim();
+    const name = $("#comment-name").value.trim();
+    const text = $("#comment-text").value.trim();
     if (!name || !text) return;
-
-    const store = getCommentStore();
-    if (!store[slug]) store[slug] = [];
-    store[slug].push({
-      name,
-      text,
-      date: new Date().toLocaleDateString(undefined, {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-      }),
-    });
-    localStorage.setItem("blogComments", JSON.stringify(store));
-    form.reset();
-    renderComments();
+    const store = readStore("blogComments");
+    (store[slug] ||= []).push({ name, text, date: new Date().toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) });
+    writeStore("blogComments", store);
+    e.target.reset();
+    render();
   });
 }
 
-document.querySelectorAll(".blog-card").forEach((card) => {
-  card.addEventListener("click", () => {
-    const slug = card.dataset.slug;
-    if (slug) renderBlogArticle(slug);
-  });
-  card.setAttribute("role", "button");
-  card.setAttribute("tabindex", "0");
-  card.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      card.click();
-    }
-  });
-});
-
-const blogModalCloseBtn = document.getElementById("blog-modal-close");
-if (blogModalCloseBtn)
-  blogModalCloseBtn.addEventListener("click", closeBlogModal);
-
-const blogModalOverlay = document.getElementById("blog-modal");
-if (blogModalOverlay) {
-  blogModalOverlay.addEventListener("click", (e) => {
-    if (e.target === blogModalOverlay) closeBlogModal();
-  });
-}
-
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") closeBlogModal();
-});
-
-/* ── CHATBOT WIDGET LOGIC ── */
-const chatbotWidget = document.getElementById("chatbot-widget");
-const chatbotFab = document.getElementById("chatbot-fab");
-const chatbotCloseBtn = document.getElementById("chatbot-close-btn");
-const chatbotBody = document.getElementById("chatbot-body");
-const chatSuggBtns = document.querySelectorAll(".chat-sugg-btn");
-
-if (chatbotFab) {
-  chatbotFab.addEventListener("click", () => {
-    chatbotWidget.classList.add("open");
-    chatbotFab.classList.add("hidden");
-  });
-}
-
-if (chatbotCloseBtn) {
-  chatbotCloseBtn.addEventListener("click", () => {
-    chatbotWidget.classList.remove("open");
-    chatbotFab.classList.remove("hidden");
-  });
-}
-
-function addChatMessage(text, sender) {
-  const msgDiv = document.createElement("div");
-  msgDiv.className = `chat-msg ${sender}`;
-  msgDiv.textContent = text;
-  const suggestions = document.getElementById("chat-suggestions");
-  if (suggestions) {
-    chatbotBody.insertBefore(msgDiv, suggestions);
-  } else {
-    chatbotBody.appendChild(msgDiv);
-  }
-  chatbotBody.scrollTop = chatbotBody.scrollHeight;
-}
-
-const chatResponses = {
+/* ==========================================================================
+   Assistant demo: sample answers that show what the real ERP assistant does
+   ========================================================================== */
+const botFab = $("#bot-fab");
+const bot = $("#bot");
+const botLog = $("#bot-log");
+const botSugg = $("#bot-sugg");
+const BOT_ANSWERS = {
   "Show me all open POs this month":
     "Found 14 open POs totalling ₹4.2L. Top supplier: Tata Steel (3 orders). 2 are overdue by >7 days.",
   "What is the current stock level for Item A?":
@@ -1096,20 +950,45 @@ const chatResponses = {
   "What are the top 5 selling items this year?":
     "1. Steel Plates — ₹28L\n2. Welding Rods — ₹19L\n3. Industrial Paint — ₹15L\n4. Fasteners — ₹12L\n5. Safety Helmets — ₹9L",
   "Create a new ToDo for follow-up with client":
-    "✅ Created ToDo: 'Follow-up with client' assigned to you, due in 3 days. Priority: Medium.",
+    "Created ToDo: 'Follow-up with client' assigned to you, due in 3 days. Priority: Medium.",
 };
-
-chatSuggBtns.forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const query = btn.dataset.query;
-    addChatMessage(query, "user");
-    btn.style.display = "none";
-
-    setTimeout(() => {
-      const response =
-        chatResponses[query] ||
-        "Processing your request... Data fetched successfully from ERPNext.";
-      addChatMessage(response, "ai");
-    }, 1200);
-  });
+function setBot(open) {
+  botFab.setAttribute("aria-expanded", String(open));
+  if (open) {
+    bot.hidden = false;
+    if (!reduce) { bot.classList.add("is-entering"); requestAnimationFrame(() => requestAnimationFrame(() => bot.classList.toggle("is-entering", false))); }
+    ($("button", botSugg) || $("#bot-close")).focus();
+  } else {
+    bot.hidden = true;
+    botFab.focus();
+  }
+}
+botFab.addEventListener("click", () => setBot(true));
+$("#bot-close").addEventListener("click", () => setBot(false));
+bot.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); setBot(false); } });
+function say(text, who) {
+  const p = document.createElement("p");
+  p.className = `msg ${who}`;
+  p.textContent = text;
+  botLog.append(p);
+  botLog.scrollTop = botLog.scrollHeight;
+  return p;
+}
+botSugg.addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-query]");
+  if (!b) return;
+  const q = b.dataset.query;
+  say(q, "user");
+  b.remove();
+  ($("button", botSugg) || $("#bot-close")).focus();
+  const typing = say("", "ai typing");
+  typing.innerHTML = "<i></i><i></i><i></i>";
+  typing.setAttribute("aria-label", "Assistant is typing");
+  setTimeout(() => {
+    typing.remove();
+    say(BOT_ANSWERS[q] || "Processing your request... Data fetched successfully from ERPNext.", "ai");
+  }, reduce ? 300 : 1200);
 });
+
+/* ---------- Footer year ---------- */
+$("#current-year").textContent = String(new Date().getFullYear());
