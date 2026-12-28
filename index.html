@@ -13,7 +13,7 @@
   <meta property="og:url" content="https://ayushkumar.dev" />
   <meta property="og:image" content="images/logo.png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="theme-color" content="#070910" />
+  <meta name="theme-color" content="#8fd2ee" />
   <link rel="icon" type="image/png" sizes="64x64" href="images/icon-64.png" />
   <link rel="apple-touch-icon" href="images/icon-180.png" />
   <script type="application/ld+json">
@@ -163,22 +163,22 @@
         <h2 class="display-lg">Four stages of growth</h2>
         <p class="lede">Real progression at Keepsake Automation—moving from first web modules into full cloud platforms and AI agent systems.</p>
         <ol class="timeline">
-          <li>
+          <li data-stage="0" tabindex="0">
             <p class="tl-date">Foundation</p>
             <h3>Learning &amp; Experimentation</h3>
             <p>Core programming fundamentals, relational databases, web interfaces, and hands-on projects in Python, JavaScript, PHP, and SQL.</p>
           </li>
-          <li>
+          <li data-stage="1" tabindex="0">
             <p class="tl-date">2023</p>
             <h3>Web Developer Intern · Keepsake Automation</h3>
             <p>Started with Laravel web applications and gained hands-on experience with ERPNext and Frappe Framework. Shipped the first internal production module.</p>
           </li>
-          <li>
+          <li data-stage="2" tabindex="0">
             <p class="tl-date">2024</p>
             <h3>Junior Software Developer · Keepsake Automation</h3>
             <p>Architected and deployed the welding data management platform on AWS with a React frontend, delivered the employee assessment portal, and automated manufacturing workflows.</p>
           </li>
-          <li>
+          <li data-stage="3" tabindex="0">
             <p class="tl-date">2024 – Present</p>
             <h3>ERPNext, Cloud &amp; AI Systems · Keepsake Automation</h3>
             <p>Built 8+ custom Frappe apps, adopted the Model Context Protocol (MCP), and shipped the live AI Assistant for ERPNext alongside RAG workflows and AWS cloud operations.</p>
@@ -294,14 +294,14 @@
         <h2 class="display-lg">Turning ideas into live systems</h2>
         <p class="lede">Verified figures and measurable outcomes from production deployments.</p>
         <dl class="stats-grid" id="stats-grid">
-          <div><dt>AI tool categories</dt><dd><span data-count="120">120</span>+</dd></div>
-          <div><dt>Custom ERP modules</dt><dd><span data-count="8">8</span>+</dd></div>
-          <div><dt>Production platforms</dt><dd><span data-count="3">3</span></dd></div>
-          <div><dt>System uptime</dt><dd><span data-count="99.2" data-dec="1">99.2</span>%</dd></div>
-          <div><dt>Faster QA review (WeldDB)</dt><dd><span data-count="40">40</span>%</dd></div>
-          <div><dt>Faster report generation</dt><dd><span data-count="60">60</span>%</dd></div>
-          <div><dt>Paperless HR assessments</dt><dd><span data-count="100">100</span>%</dd></div>
-          <div><dt>Manual overhead saved / day</dt><dd><span data-count="3">3</span> hrs</dd></div>
+          <div data-ach="0" tabindex="0"><dt>AI tool categories</dt><dd><span data-count="120">120</span>+</dd></div>
+          <div data-ach="1" tabindex="0"><dt>Custom ERP modules</dt><dd><span data-count="8">8</span>+</dd></div>
+          <div data-ach="2" tabindex="0"><dt>Production platforms</dt><dd><span data-count="3">3</span></dd></div>
+          <div data-ach="3" tabindex="0"><dt>System uptime</dt><dd><span data-count="99.2" data-dec="1">99.2</span>%</dd></div>
+          <div data-ach="4" tabindex="0"><dt>Faster QA review (WeldDB)</dt><dd><span data-count="40">40</span>%</dd></div>
+          <div data-ach="5" tabindex="0"><dt>Faster report generation</dt><dd><span data-count="60">60</span>%</dd></div>
+          <div data-ach="6" tabindex="0"><dt>Paperless HR assessments</dt><dd><span data-count="100">100</span>%</dd></div>
+          <div data-ach="7" tabindex="0"><dt>Manual overhead saved / day</dt><dd><span data-count="3">3</span> hrs</dd></div>
         </dl>
       </div>
     </section>
@@ -312,13 +312,13 @@
         <p class="chapter-tag">Chapter 06 · The AI Evolution</p>
         <h2 class="display-xl ai-head">The future of software is intelligent.</h2>
         <p class="prose-lead">From developing traditional applications to exploring intelligent systems that can reason, interact, and automate complex workflows.</p>
-        <ul class="ai-flow" aria-label="AI system pipeline">
-          <li>User intent</li>
-          <li>Agent &amp; LLM</li>
-          <li>MCP tool router</li>
-          <li>RAG knowledge</li>
-          <li>Permission-checked ERP / IoT action</li>
-        </ul>
+        <div class="ai-flow" id="ai-flow" role="group" aria-label="Interactive AI system pipeline">
+          <button type="button" data-ai="0" aria-pressed="false">1 · User intent</button>
+          <button type="button" data-ai="1" aria-pressed="false">2 · Agent &amp; LLM</button>
+          <button type="button" data-ai="2" aria-pressed="true">3 · MCP tool router</button>
+          <button type="button" data-ai="3" aria-pressed="false">4 · RAG knowledge</button>
+          <button type="button" data-ai="4" aria-pressed="false">5 · ERP / IoT action</button>
+        </div>
         <button type="button" class="btn btn-primary" id="open-bot-inline">Try the ERP Assistant Demo</button>
       </div>
     </section>
@@ -387,6 +387,13 @@
       </div>
     </section>
   </main>
+
+  <!-- Synchronized Live 3D View Callout HUD (explains active 3D sculpture right beside content) -->
+  <aside class="scene-hud is-hidden" id="scene-hud" aria-live="polite">
+    <p class="scene-hud-tag" id="hud-tag">Live 3D View</p>
+    <p class="scene-hud-title" id="hud-title">Glass Atrium &amp; Sakura Corridor</p>
+    <p class="scene-hud-sub" id="hud-sub">Hover or click items to focus their 3D model.</p>
+  </aside>
 
   <footer class="footer">
     <span>© <span id="year">2026</span> Ayush Kumar</span>

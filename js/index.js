@@ -119,10 +119,10 @@ function syncChrome() {
   if (scrollY + innerHeight >= document.documentElement.scrollHeight - 24) current = chapters[chapters.length - 1]?.id;
   navLinks.forEach((a) => a.classList.toggle("is-active", a.getAttribute("href") === `#${current}`));
   spineLinks.forEach((a) => (a.dataset.ch === current ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
+  if (typeof syncHudForChapter === "function") syncHudForChapter(current);
 }
 addEventListener("scroll", syncChrome, { passive: true });
 addEventListener("resize", syncChrome, { passive: true });
-syncChrome();
 
 /* ---------- Mobile menu ---------- */
 const menuBtn = $("#menu-btn");
@@ -137,22 +137,110 @@ mobileMenu.addEventListener("click", (e) => { if (e.target.closest("a")) setMenu
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !mobileMenu.hidden) { setMenu(false); menuBtn.focus(); } });
 matchMedia("(min-width: 821px)").addEventListener("change", (e) => e.matches && setMenu(false));
 
+/* ---------- Live 3D View Callout HUD (links every text detail directly to its 3D model) ---------- */
+const sceneHud = $("#scene-hud");
+const hudTag = $("#hud-tag");
+const hudTitle = $("#hud-title");
+const hudSub = $("#hud-sub");
+function setHud(tag, title, sub, show = true) {
+  if (!sceneHud) return;
+  hudTag.textContent = tag;
+  hudTitle.textContent = title;
+  hudSub.textContent = sub;
+  sceneHud.classList.toggle("is-hidden", !show);
+}
+
+const STAGE_META = [
+  ["Stage 01 · Foundation", "Learning & Experimentation", "Python, JavaScript, PHP, SQL fundamentals and early web builds."],
+  ["Stage 02 · 2023", "Web Developer Intern · Keepsake", "Laravel apps, ERPNext/Frappe onboarding, first live module."],
+  ["Stage 03 · 2024", "Junior Software Developer", "WeldDB on AWS, React UI, assessment portal, workflow automation."],
+  ["Stage 04 · 2024–Present", "ERPNext, Cloud & AI Systems", "8+ custom Frappe apps, MCP AI Assistant, RAG & AWS ops."],
+];
+const ZONE_META = [
+  ["Zone 01 · Frontend", "React.js & Interfaces", "React.js, JavaScript, HTML/CSS, Jinja print & portal views."],
+  ["Zone 02 · Backend", "Frappe & Server APIs", "Python, PHP, Laravel, Frappe, ERPNext, Node.js, REST APIs."],
+  ["Zone 03 · Databases", "Relational & Cache Layer", "SQL, MySQL, MariaDB, PostgreSQL, Redis."],
+  ["Zone 04 · Cloud & DevOps", "AWS & Infrastructure", "AWS Lambda, S3, SNS, CloudWatch, Docker, Linux, Git."],
+  ["Zone 05 · AI & Agents", "Intelligent Automation", "OpenAI API, Gemini, MCP Protocol, RAG Systems, AI Agents."],
+];
+const PROJ_META = [
+  ["Pavilion 01 · ERPNext", "Enterprise HQ Modules", "8+ upgrade-safe Frappe apps · 100% paperless · 3 hrs/day saved."],
+  ["Pavilion 02 · AI & MCP", "Twin-Tower Skybridge", "120+ typed MCP tool actions · live permission-checked assistant."],
+  ["Pavilion 03 · WeldDB", "Robotics Telemetry Pavilion", "40% faster QA · 99.2% uptime · KUKA → Lambda → S3 → MySQL."],
+  ["Pavilion 04 · AI RAG", "Mirrored Knowledge Cube", "Semantic chunks, vector retrieval & grounded LLM responses."],
+];
+const ACH_META = [
+  ["Monolith 01 · 120+", "AI Tool Categories", "Typed MCP tool actions live inside ERPNext."],
+  ["Monolith 02 · 8+", "Custom ERP Modules", "Upgrade-safe Frappe apps in production."],
+  ["Monolith 03 · 3", "Production Platforms", "ERPNext suite, WeldDB telemetry & AI Assistant."],
+  ["Monolith 04 · 99.2%", "System Uptime", "Monitored via CloudWatch across 3 shifts."],
+  ["Monolith 05 · 40%", "Faster QA Review", "Automated KUKA welding analytics in WeldDB."],
+  ["Monolith 06 · 60%", "Faster Reporting", "Natural-language ERP queries replacing manual filters."],
+  ["Monolith 07 · 100%", "Paperless HR Flow", "Employee Assessment Portal replacing paper forms."],
+  ["Monolith 08 · 3 hrs/day", "Overhead Saved", "Automated approvals and daily operational alerts."],
+];
+const AI_META = [
+  ["Layer 01 · User Intent", "Natural-Language Prompt", "Plain English question from HR, Sales, Accounts or Ops."],
+  ["Layer 02 · Agent & LLM", "Intent & Entity Parsing", "Classifies action type and extracts dates, amounts & DocTypes."],
+  ["Layer 03 · MCP Router", "120+ Typed Tool Actions", "Enforces Frappe session permissions with zero raw SQL exposure."],
+  ["Layer 04 · RAG Knowledge", "Verified Document Context", "Semantic chunks retrieved from SOPs, manuals & ERP records."],
+  ["Layer 05 · Action Output", "ERP / IoT Execution", "Formats clean answers or safely triggers live ERPNext updates."],
+];
+
+let lastChapterId = "top";
+function syncHudForChapter(id) {
+  lastChapterId = id;
+  if (id === "top" || id === "contact") return setHud("", "", "", false);
+  if (id === "about") return setHud("Identity · Ahmedabad", "Sakura Terrace & Code Prism", "Full-Stack Developer · Keepsake Automation, B.Tech SE.");
+  if (id === "journey") return setHud(...STAGE_META[Math.max(0, activeStage)]);
+  if (id === "skills") return setHud(...ZONE_META[Math.max(0, activeZone)]);
+  if (id === "projects") return setHud(...PROJ_META[Math.max(0, activeProj)]);
+  if (id === "achievements") return setHud(...ACH_META[Math.max(0, activeAch)]);
+  if (id === "ai") return setHud(...AI_META[Math.max(0, activeAi)]);
+}
+
+/* ---------- Chapter 02: Interactive Journey Stages ---------- */
+const stageItems = $$("[data-stage]");
+let activeStage = 0;
+function focusStage(i) {
+  activeStage = i;
+  stageItems.forEach((el, idx) => el.classList.toggle("is-on", idx === i));
+  odyssey?.focusJourneyStage(i);
+  if (lastChapterId === "journey") setHud(...STAGE_META[i]);
+}
+stageItems.forEach((el) => {
+  const i = +el.dataset.stage;
+  el.addEventListener("pointerenter", () => focusStage(i));
+  el.addEventListener("click", () => focusStage(i));
+  el.addEventListener("focus", () => focusStage(i));
+});
+focusStage(0);
+
 /* ---------- Chapter 03: Interactive Technical Universe Zones ---------- */
 const zoneBtns = $$(".zone-btn");
 const zoneCards = $$(".zone");
 const zonesGrid = $("#zones-grid");
 let activeZone = -1;
-function selectZone(i) {
-  activeZone = activeZone === i ? -1 : i;
+function selectZone(i, lock = true) {
+  if (lock) activeZone = activeZone === i ? -1 : i;
+  const shown = lock ? activeZone : i;
   zoneBtns.forEach((b, bi) => b.setAttribute("aria-pressed", String(bi === activeZone)));
-  zonesGrid.classList.toggle("is-filtered", activeZone >= 0);
-  zoneCards.forEach((c, ci) => c.classList.toggle("is-on", ci === activeZone));
-  odyssey?.focusSkillZone(activeZone);
+  zonesGrid.classList.toggle("is-filtered", shown >= 0);
+  zoneCards.forEach((c, ci) => c.classList.toggle("is-on", ci === shown));
+  odyssey?.focusSkillZone(shown);
+  if (lastChapterId === "skills") setHud(...ZONE_META[shown >= 0 ? shown : 4]);
 }
 zoneBtns.forEach((b) => {
-  b.addEventListener("click", () => selectZone(+b.dataset.zone));
-  b.addEventListener("pointerenter", () => { if (activeZone < 0) odyssey?.focusSkillZone(+b.dataset.zone); });
-  b.addEventListener("pointerleave", () => { if (activeZone < 0) odyssey?.focusSkillZone(-1); });
+  const i = +b.dataset.zone;
+  b.addEventListener("click", () => selectZone(i, true));
+  b.addEventListener("pointerenter", () => { if (activeZone < 0) selectZone(i, false); });
+  b.addEventListener("pointerleave", () => { if (activeZone < 0) selectZone(-1, false); });
+});
+zoneCards.forEach((c) => {
+  const i = +c.dataset.zone;
+  c.addEventListener("click", () => selectZone(i, true));
+  c.addEventListener("pointerenter", () => { if (activeZone < 0) selectZone(i, false); });
+  c.addEventListener("pointerleave", () => { if (activeZone < 0) selectZone(-1, false); });
 });
 
 /* ---------- Chapter 04: Interactive Project Focus & Detail Modal ---------- */
@@ -233,10 +321,57 @@ $$("[data-open-proj]").forEach((b) => b.addEventListener("click", () => openProj
 $("#pm-close").addEventListener("click", () => projModal.close());
 projModal.addEventListener("click", (e) => { if (e.target === projModal) projModal.close(); });
 
-$$(".proj").forEach((card) => {
-  card.addEventListener("pointerenter", () => odyssey?.focusProject(+card.dataset.proj));
-  card.addEventListener("pointerleave", () => odyssey?.focusProject(-1));
+const projCards = $$(".proj");
+let activeProj = 0;
+function focusProj(i) {
+  activeProj = i;
+  projCards.forEach((c, idx) => c.classList.toggle("is-on", idx === i));
+  odyssey?.focusProject(i);
+  if (lastChapterId === "projects") setHud(...PROJ_META[i]);
+}
+projCards.forEach((card) => {
+  const i = +card.dataset.proj;
+  card.addEventListener("pointerenter", () => focusProj(i));
+  card.addEventListener("click", (e) => {
+    focusProj(i);
+    if (!e.target.closest("[data-open-proj]")) return;
+  });
 });
+focusProj(0);
+
+/* ---------- Chapter 05: Interactive Achievement Monoliths ---------- */
+const achCards = $$("[data-ach]");
+let activeAch = 0;
+function focusAch(i) {
+  activeAch = i;
+  achCards.forEach((el, idx) => el.classList.toggle("is-on", idx === i));
+  odyssey?.focusAchievement(i);
+  if (lastChapterId === "achievements") setHud(...ACH_META[i]);
+}
+achCards.forEach((el) => {
+  const i = +el.dataset.ach;
+  el.addEventListener("pointerenter", () => focusAch(i));
+  el.addEventListener("click", () => focusAch(i));
+  el.addEventListener("focus", () => focusAch(i));
+});
+focusAch(0);
+
+/* ---------- Chapter 06: Interactive 5-Layer AI Pipeline ---------- */
+const aiBtns = $$("#ai-flow [data-ai]");
+let activeAi = 2;
+function focusAi(i) {
+  activeAi = i;
+  aiBtns.forEach((b, idx) => b.setAttribute("aria-pressed", String(idx === i)));
+  odyssey?.focusAiStep(i);
+  if (lastChapterId === "ai") setHud(...AI_META[i]);
+}
+aiBtns.forEach((b) => {
+  const i = +b.dataset.ai;
+  b.addEventListener("pointerenter", () => focusAi(i));
+  b.addEventListener("click", () => focusAi(i));
+});
+focusAi(2);
+syncChrome();
 
 /* ---------- Chapter 05: Animated Counters ---------- */
 const statsGrid = $("#stats-grid");
