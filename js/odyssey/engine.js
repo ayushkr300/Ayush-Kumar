@@ -31,10 +31,12 @@ export async function createOdyssey({ host, reduce = false, onProgress, onReady 
   const small = Math.min(screen.width, screen.height) < 760;
   const lite = coarse && small;
 
-  const renderer = new THREE.WebGLRenderer({ antialias: !lite, powerPreference: "high-performance", stencil: false });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", stencil: false });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
+  renderer.shadowMap.enabled = !lite;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const maxDpr = Math.min(devicePixelRatio || 1, lite ? 1.25 : 1.75);
   renderer.setPixelRatio(maxDpr);
   host.appendChild(renderer.domElement);
@@ -57,35 +59,57 @@ export async function createOdyssey({ host, reduce = false, onProgress, onReady 
   // Crisp luminous daylight lighting rig + soft sakura-rose bounce
   const hemi = new THREE.HemisphereLight(0xc8eeff, 0xf2dbe4, 1.35);
   const sun = new THREE.DirectionalLight(0xffffff, 2.2);
-  sun.position.set(18, 42, 32);
+  sun.position.set(22, 42, 28);
+  if (!lite) {
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.near = 5;
+    sun.shadow.camera.far = 160;
+    const d = 48;
+    sun.shadow.camera.left = -d;
+    sun.shadow.camera.right = d;
+    sun.shadow.camera.top = d;
+    sun.shadow.camera.bottom = -d;
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.03;
+  }
   const blossomBounce = new THREE.DirectionalLight(0xffb8d0, 0.9);
   blossomBounce.position.set(-22, 14, 12);
   const skyFill = new THREE.DirectionalLight(0x76c9ec, 0.95);
   skyFill.position.set(0, 18, -36);
-  scene.add(hemi, sun, blossomBounce, skyFill);
+  scene.add(hemi, sun, sun.target, blossomBounce, skyFill);
 
   onProgress?.(0.08);
-  const world = buildOdyssey({ lite, onProgress });
+  const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+  const world = buildOdyssey({ lite, maxAnisotropy, onProgress });
   scene.add(world.root);
 
-  // Ultra-subtle specular bloom so sunlit glass & white highlights breathe naturally
+  // Multisampled composer keeps thin glass mullions crisp with subtle specular bloom
   let composer = null;
+  let bloomPass = null;
   if (!lite) {
-    composer = new EffectComposer(renderer);
+    const maxSamples = renderer.capabilities.isWebGL2 ? Math.min(4, renderer.capabilities.maxSamples || 4) : 0;
+    const composerRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: maxSamples });
+    composer = new EffectComposer(renderer, composerRT);
     composer.addPass(new RenderPass(scene, camera));
-    composer.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), 0.16, 0.45, 0.88));
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.16, 0.45, 0.88);
+    composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
   }
 
   const posCurve = new THREE.CatmullRomCurve3(CAM_STOPS.map((s) => s.pos), false, "centripetal");
   const lookCurve = new THREE.CatmullRomCurve3(CAM_STOPS.map((s) => s.look), false, "centripetal");
 
+  let dpr = maxDpr;
   function resize() {
     const w = host.clientWidth || innerWidth;
     const h = host.clientHeight || innerHeight;
-    renderer.setPixelRatio(maxDpr);
+    renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
-    if (composer) composer.setSize(w, h);
+    if (composer) {
+      composer.setPixelRatio(dpr);
+      composer.setSize(w, h);
+    }
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
@@ -106,8 +130,34 @@ export async function createOdyssey({ host, reduce = false, onProgress, onReady 
   }
 
   let time = 0, raf = 0, last = 0, disposed = false;
-  const stats = { calls: 0, triangles: 0, frames: 0 };
+  let avgFrameMs = 16.7, slowSec = 0, qualityStep = 0;
+  const stats = { calls: 0, triangles: 0, frames: 0, qualityStep: 0 };
   window.__worldStats = stats;
+
+  function adaptQuality(dt) {
+    if (lite || !dt) return;
+    avgFrameMs += (dt * 1000 - avgFrameMs) * 0.06;
+    slowSec = avgFrameMs > 30 ? slowSec + dt : 0;
+    if (slowSec > 1.6) {
+      slowSec = 0;
+      qualityStep++;
+      stats.qualityStep = qualityStep;
+      if (qualityStep === 1 && bloomPass) {
+        bloomPass.enabled = false;
+      } else if (qualityStep === 2 && sun.castShadow) {
+        sun.castShadow = false;
+        renderer.shadowMap.enabled = false;
+        scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+      } else if (qualityStep >= 3 && dpr > 0.85) {
+        dpr = Math.max(0.85, dpr * 0.82);
+        const w = host.clientWidth || innerWidth;
+        const h = host.clientHeight || innerHeight;
+        renderer.setPixelRatio(dpr);
+        renderer.setSize(w, h, false);
+        if (composer) { composer.setPixelRatio(dpr); composer.setSize(w, h); }
+      }
+    }
+  }
 
   function renderFrame(dt) {
     if (disposed) return;
@@ -130,8 +180,12 @@ export async function createOdyssey({ host, reduce = false, onProgress, onReady 
     camera.lookAt(camLook);
     camera.updateProjectionMatrix();
 
-    // Keep full 360° sky dome centered around camera so sky & moon stay seamless everywhere
+    // Keep sky dome centered and shadow frustum tight around active chapter view
     world.skyDome.position.set(camera.position.x, camera.position.y - 6, camera.position.z);
+    if (!lite) {
+      sun.position.set(camLook.x + 22, camLook.y + 42, camLook.z + 28);
+      sun.target.position.copy(camLook);
+    }
 
     // Subtle sunlit sky haze shift across chapters (NEVER dark black!)
     tmpFog.setHex(fogA).lerp(new THREE.Color(fogB), t);
@@ -149,6 +203,7 @@ export async function createOdyssey({ host, reduce = false, onProgress, onReady 
     stats.triangles = renderer.info.render.triangles;
     stats.frames++;
     window.__worldFrames = stats.frames;
+    adaptQuality(dt);
   }
 
   const tick = (now) => {

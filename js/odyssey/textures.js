@@ -11,22 +11,7 @@ export function disposeTextures() {
   cache.length = 0;
 }
 
-/* Soft radial glow sprite for sunlit highlights & bokeh motes */
-export function makeGlowTexture() {
-  const c = document.createElement("canvas");
-  c.width = c.height = 128;
-  const ctx = c.getContext("2d");
-  const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
-  g.addColorStop(0.0, "rgba(255,255,255,1)");
-  g.addColorStop(0.28, "rgba(240,250,255,0.72)");
-  g.addColorStop(0.6, "rgba(210,238,252,0.18)");
-  g.addColorStop(1.0, "rgba(200,234,252,0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 128, 128);
-  return track(new THREE.CanvasTexture(c));
-}
-
-/* Full 360-degree equirectangular sunlit azure sky dome with billowing clouds & pale full moon */
+/* Full 360-degree equirectangular sunlit azure sky dome with billowing clouds & subtle solar haze */
 export function makeSkyDomeTexture() {
   const w = 2048, h = 1024;
   const c = document.createElement("canvas");
@@ -73,21 +58,15 @@ export function makeSkyDomeTexture() {
     drawCloud((i * 197 + 90) % w, 470 + Math.sin(i) * 18, 120 + (i % 3) * 38, 28, 0.22, "255,232,240");
   }
 
-  // Soft pale full moon visible in the upper-right forward corridor (-Z is around u=0.5 or 0.75; we rotate dome mesh cleanly)
-  const mx = w * 0.545, my = h * 0.355, mr = 46;
-  const mg = ctx.createRadialGradient(mx, my, mr * 0.2, mx, my, mr * 2.4);
-  mg.addColorStop(0.0, "rgba(255,255,255,0.96)");
-  mg.addColorStop(0.36, "rgba(232,248,255,0.72)");
-  mg.addColorStop(0.50, "rgba(182,228,252,0.18)");
-  mg.addColorStop(1.0, "rgba(160,218,250,0)");
-  ctx.fillStyle = mg;
-  ctx.beginPath(); ctx.arc(mx, my, mr * 2.4, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = "rgba(248,253,255,0.94)";
-  ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fill();
-  [[14, -10, 12], [-15, 8, 17], [7, 17, 10], [-9, -18, 9], [18, 12, 7]].forEach(([dx, dy, r]) => {
-    ctx.fillStyle = "rgba(170,210,234,0.28)";
-    ctx.beginPath(); ctx.arc(mx + dx, my + dy, r, 0, Math.PI * 2); ctx.fill();
-  });
+  // Soft high-daylight solar haze matching the directional key light (no midday moon)
+  const sx = w * 0.62, sy = h * 0.24, sr = 190;
+  const sunGlow = ctx.createRadialGradient(sx, sy, 8, sx, sy, sr);
+  sunGlow.addColorStop(0.0, "rgba(255,253,246,0.58)");
+  sunGlow.addColorStop(0.28, "rgba(240,249,255,0.28)");
+  sunGlow.addColorStop(0.65, "rgba(182,226,252,0.08)");
+  sunGlow.addColorStop(1.0, "rgba(160,218,250,0)");
+  ctx.fillStyle = sunGlow;
+  ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -364,6 +343,74 @@ export function makePlazaTileTexture() {
   return track(tex);
 }
 
+/* Linear bump map matching the 4×4 stone plaza grid & recessed mortar joints */
+export function makePlazaBumpTexture() {
+  const w = 1024, h = 1024;
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const ctx = c.getContext("2d");
+
+  // Recessed dark mortar joints
+  ctx.fillStyle = "#222222";
+  ctx.fillRect(0, 0, w, h);
+
+  const n = 4, s = w / n;
+  for (let r = 0; r < n; r++) {
+    for (let cl = 0; cl < n; cl++) {
+      const v = 200 + ((r * 7 + cl * 3) % 5) * 8;
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(cl * s + 4, r * s + 4, s - 8, s - 8);
+
+      // Subtle bevel edge highlight inside each paver
+      ctx.strokeStyle = "rgba(155,155,155,0.65)";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(cl * s + 6, r * s + 6, s - 12, s - 12);
+
+      // Fine granite micro-relief
+      for (let k = 0; k < 48; k++) {
+        const gx = cl * s + 10 + ((k * 73 + r * 31) % (s - 20));
+        const gy = r * s + 10 + ((k * 59 + cl * 43) % (s - 20));
+        ctx.fillStyle = k % 2 ? "rgba(255,255,255,0.16)" : "rgba(120,120,120,0.22)";
+        ctx.fillRect(gx, gy, 3, 2);
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 18);
+  return track(tex);
+}
+
+/* Linear roughness map: smooth honed stone slabs vs. matte recessed mortar */
+export function makePlazaRoughnessTexture() {
+  const w = 1024, h = 1024;
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const ctx = c.getContext("2d");
+
+  // High roughness (matte) mortar lines
+  ctx.fillStyle = "#e2e2e2";
+  ctx.fillRect(0, 0, w, h);
+
+  const n = 4, s = w / n;
+  for (let r = 0; r < n; r++) {
+    for (let cl = 0; cl < n; cl++) {
+      // Honed stone roughness variation (0.28–0.44 range)
+      const v = 72 + ((r * 5 + cl * 3) % 5) * 10;
+      const rg = ctx.createLinearGradient(cl * s, r * s, (cl + 1) * s, (r + 1) * s);
+      rg.addColorStop(0, `rgb(${v},${v},${v})`);
+      rg.addColorStop(0.5, `rgb(${v + 16},${v + 16},${v + 16})`);
+      rg.addColorStop(1, `rgb(${v + 6},${v + 6},${v + 6})`);
+      ctx.fillStyle = rg;
+      ctx.fillRect(cl * s + 4, r * s + 4, s - 8, s - 8);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 18);
+  return track(tex);
+}
+
 /* Three-tone realistic sakura canopy cluster sprites (shadow / mid / sunlit highlight) */
 export function makeBlossomTexture(tone = "mid") {
   const s = 256;
@@ -443,67 +490,67 @@ export function makePetalTexture() {
   return track(tex);
 }
 
-/* Frosted daylight glass code screen cards for engineering hints in the atrium */
+/* Smoked dark-glass code screen cards matching the unified site chrome */
 const SCREEN_CONTENT = {
   mcp: {
     title: "mcp_router.py",
-    accent: "#0c7fb0",
+    accent: "#7fd4f5",
     lines: [
-      ["#0c5d87", "async def route_tool(intent, session):"],
-      ["#0c7fb0", "  schema = TOOLS.get(intent.name)"],
-      ["#466075", "  check_frappe_perm(session, schema)"],
-      ["#c44e78", "  return await erp.call(schema, intent)"],
-      ["#0c7fb0", "# 120+ live ERPNext tool actions"],
-      ["#0d1e2e", "status: OK  latency: 148ms"],
+      ["#82daf7", "async def route_tool(intent, session):"],
+      ["#e9f4fc", "  schema = TOOLS.get(intent.name)"],
+      ["#9ec0d8", "  check_frappe_perm(session, schema)"],
+      ["#ffb6cf", "  return await erp.call(schema, intent)"],
+      ["#7fd4f5", "# 120+ live ERPNext tool actions"],
+      ["#6de6b2", "status: OK  latency: 148ms"],
     ],
   },
   erp: {
     title: "ERPNext · Custom App",
-    accent: "#166899",
+    accent: "#7fd4f5",
     lines: [
-      ["#0c5d87", "class ManufacturingFlow(Document):"],
-      ["#0c7fb0", "  def on_submit(self):"],
-      ["#0d1e2e", "    notify_qa_team(self.name)"],
-      ["#c44e78", "    create_dispatch_entry(self)"],
-      ["#466075", "  # upgrade-safe Frappe hook"],
-      ["#0c7fb0", "  modules_live: 8+   uptime: 99.2%"],
+      ["#82daf7", "class ManufacturingFlow(Document):"],
+      ["#e9f4fc", "  def on_submit(self):"],
+      ["#f0f8ff", "    notify_qa_team(self.name)"],
+      ["#ffb6cf", "    create_dispatch_entry(self)"],
+      ["#9ec0d8", "  # upgrade-safe Frappe hook"],
+      ["#6de6b2", "  modules_live: 8+   uptime: 99.2%"],
     ],
   },
   weld: {
     title: "WeldDB · Live Telemetry",
-    accent: "#0c7fb0",
+    accent: "#7fd4f5",
     lines: [
-      ["#0c5d87", "ROBOT: KUKA KR-16  CELL: A-02"],
-      ["#0d1e2e", "ARC_V: 24.2V   PASS: 98.4%"],
-      ["#166899", "RATE:  247 welds/hr  8K+/day"],
-      ["#c44e78", "PIPE:  FTP → Lambda → S3 → MySQL"],
-      ["#0c7fb0", "ALERT: 0 anomalies this shift"],
-      ["#466075", "LATENCY: 1.2s avg  SHIFT: 3/3"],
+      ["#82daf7", "ROBOT: KUKA KR-16  CELL: A-02"],
+      ["#f0f8ff", "ARC_V: 24.2V   PASS: 98.4%"],
+      ["#6de6b2", "RATE:  247 welds/hr  8K+/day"],
+      ["#ffb6cf", "PIPE:  FTP → Lambda → S3 → MySQL"],
+      ["#7fd4f5", "ALERT: 0 anomalies this shift"],
+      ["#9ec0d8", "LATENCY: 1.2s avg  SHIFT: 3/3"],
     ],
     chart: true,
   },
   rag: {
     title: "rag_pipeline.py",
-    accent: "#c44e78",
+    accent: "#ffb6cf",
     lines: [
-      ["#c44e78", "docs = load_sources(erp, manuals)"],
-      ["#0c7fb0", "chunks = split_semantic(docs, 512)"],
-      ["#0c5d87", "vecs = embed_batch(chunks)"],
-      ["#0d1e2e", "hits = vector_db.search(query, k=6)"],
-      ["#c44e78", "return llm.answer(query, ctx=hits)"],
-      ["#0c7fb0", "grounding: verified  sources: 6"],
+      ["#ffb6cf", "docs = load_sources(erp, manuals)"],
+      ["#82daf7", "chunks = split_semantic(docs, 512)"],
+      ["#e9f4fc", "vecs = embed_batch(chunks)"],
+      ["#f0f8ff", "hits = vector_db.search(query, k=6)"],
+      ["#ffb6cf", "return llm.answer(query, ctx=hits)"],
+      ["#6de6b2", "grounding: verified  sources: 6"],
     ],
   },
   web: {
     title: "dashboard.jsx",
-    accent: "#0c7fb0",
+    accent: "#7fd4f5",
     lines: [
-      ["#0c5d87", "export function LivePanel({ feed }) {"],
-      ["#166899", "  const { data } = useStream(feed);"],
-      ["#c44e78", "  return <TelemetryChart data={data} />"],
-      ["#0d1e2e", "}"],
-      ["#466075", "// React + REST + WebSocket"],
-      ["#0c7fb0", "build: ready   bundle: 42kB"],
+      ["#82daf7", "export function LivePanel({ feed }) {"],
+      ["#e9f4fc", "  const { data } = useStream(feed);"],
+      ["#ffb6cf", "  return <TelemetryChart data={data} />"],
+      ["#f0f8ff", "}"],
+      ["#9ec0d8", "// React + REST + WebSocket"],
+      ["#6de6b2", "build: ready   bundle: 42kB"],
     ],
     chart: true,
   },
@@ -512,29 +559,32 @@ const SCREEN_CONTENT = {
 export function makeScreenTexture(kind = "mcp") {
   const cfg = SCREEN_CONTENT[kind] || SCREEN_CONTENT.mcp;
   const c = document.createElement("canvas");
-  c.width = 512; c.height = 320;
+  c.width = 1024; c.height = 640;
   const ctx = c.getContext("2d");
+  ctx.scale(2, 2);
 
-  // Frosted luminous daylight glass panel
+  // Smoked dark-glass panel
   const bg = ctx.createLinearGradient(0, 0, 512, 320);
-  bg.addColorStop(0, "rgba(245, 250, 255, 0.94)");
-  bg.addColorStop(1, "rgba(222, 238, 248, 0.90)");
+  bg.addColorStop(0, "rgba(8, 28, 48, 0.94)");
+  bg.addColorStop(1, "rgba(5, 18, 32, 0.92)");
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 512, 320);
 
   ctx.strokeStyle = cfg.accent;
-  ctx.lineWidth = 4;
-  ctx.strokeRect(4, 4, 504, 312);
+  ctx.globalAlpha = 0.72;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(3, 3, 506, 314);
+  ctx.globalAlpha = 1;
 
-  ctx.fillStyle = "rgba(12, 93, 135, 0.08)";
-  ctx.fillRect(6, 6, 500, 38);
-  ["#e5728c", "#ebb258", "#47b891"].forEach((col, i) => {
+  ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
+  ctx.fillRect(4, 4, 504, 38);
+  ["#ff8ba3", "#ffd07a", "#5ce0a8"].forEach((col, i) => {
     ctx.fillStyle = col;
-    ctx.beginPath(); ctx.arc(26 + i * 18, 25, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(26 + i * 18, 23, 4.8, 0, Math.PI * 2); ctx.fill();
   });
-  ctx.fillStyle = "#0d1e2e";
+  ctx.fillStyle = "#f0f8ff";
   ctx.font = "600 15px ui-monospace, Menlo, monospace";
-  ctx.fillText(cfg.title, 92, 30);
+  ctx.fillText(cfg.title, 92, 28);
 
   ctx.font = "500 15.5px ui-monospace, Menlo, monospace";
   cfg.lines.forEach(([color, text], i) => {
@@ -552,7 +602,7 @@ export function makeScreenTexture(kind = "mcp") {
       if (x === 24) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
     ctx.stroke();
-    ctx.fillStyle = "rgba(12, 127, 176, 0.12)";
+    ctx.fillStyle = "rgba(127, 212, 245, 0.16)";
     ctx.lineTo(488, 298); ctx.lineTo(24, 298); ctx.closePath(); ctx.fill();
   }
 
@@ -561,33 +611,35 @@ export function makeScreenTexture(kind = "mcp") {
   return track(tex);
 }
 
-/* Crisp frosted white-glass pill chip texture for floating 3D technology badges */
-export function makeBadgeTexture(text, accent = "#0c7fb0", sub = false) {
+/* Crisp HiDPI smoked dark-glass pill chip texture for floating 3D technology badges */
+export function makeBadgeTexture(text, accent = "#7fd4f5", sub = false) {
   const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = sub ? 96 : 128;
+  c.width = 512;
+  c.height = sub ? 192 : 256;
   const ctx = c.getContext("2d");
-  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.scale(2, 2);
+  ctx.clearRect(0, 0, 256, sub ? 96 : 128);
 
+  const brightAccent = accent === "#c44e78" ? "#ffc0d6" : "#82daf7";
   if (sub) {
-    ctx.fillStyle = "rgba(244, 250, 255, 0.92)";
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 4;
+    ctx.fillStyle = "rgba(7, 26, 44, 0.88)";
+    ctx.strokeStyle = brightAccent;
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(8, 12, c.width - 16, c.height - 24, 22);
+    ctx.roundRect(8, 12, 240, 72, 22);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = "#0d1e2e";
+    ctx.fillStyle = "#f2f9ff";
     ctx.font = "600 28px 'Public Sans', system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(text, c.width / 2, c.height / 2 + 1);
+    ctx.fillText(text, 128, 49);
   } else {
-    ctx.fillStyle = accent;
+    ctx.fillStyle = brightAccent;
     ctx.font = "600 58px ui-monospace, Menlo, monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(text, c.width / 2, c.height / 2 + 2);
+    ctx.fillText(text, 128, 66);
   }
 
   const tex = new THREE.CanvasTexture(c);

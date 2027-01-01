@@ -6,13 +6,14 @@
    ========================================================================== */
 import * as THREE from "three";
 import {
-  makeGlowTexture,
   makeScreenTexture,
   makeBadgeTexture,
   makeSkyDomeTexture,
   makeGlassCurtainTexture,
   makeMirrorCubeTexture,
   makePlazaTileTexture,
+  makePlazaBumpTexture,
+  makePlazaRoughnessTexture,
   makeBlossomTexture,
   makePetalTexture,
 } from "./textures.js";
@@ -39,7 +40,7 @@ function makePipe(pts, col = COL_SKY, radius = 0.08, segs = 64) {
   return { mesh, curve };
 }
 
-export function buildOdyssey({ lite = false, onProgress } = {}) {
+export function buildOdyssey({ lite = false, maxAnisotropy = 1, onProgress } = {}) {
   const root = new THREE.Group();
   const animated = [];
   const packets = [];
@@ -69,12 +70,14 @@ export function buildOdyssey({ lite = false, onProgress } = {}) {
   const mirrorTexB = makeMirrorCubeTexture(1);
   const mirrorTexC = makeMirrorCubeTexture(2);
   const plazaTex = makePlazaTileTexture();
+  const plazaBump = makePlazaBumpTexture();
+  const plazaRough = makePlazaRoughnessTexture();
+  const aniso = Math.min(maxAnisotropy || 1, lite ? 2 : 8);
+  [glassTex, plazaTex, plazaBump, plazaRough].forEach((tex) => { tex.anisotropy = aniso; });
   const blossomShadow = makeBlossomTexture("shadow");
   const blossomMid = makeBlossomTexture("mid");
   const blossomHi = makeBlossomTexture("highlight");
   const petalTex = makePetalTexture();
-  const glowTex = makeGlowTexture();
-  void glowTex;
 
   const glassWallMat = new THREE.MeshPhysicalMaterial({
     map: glassTex, color: 0x5abae0, metalness: 0.72, roughness: 0.08,
@@ -122,8 +125,10 @@ export function buildOdyssey({ lite = false, onProgress } = {}) {
   const plaza = new THREE.Mesh(
     new THREE.PlaneGeometry(66, 560),
     new THREE.MeshPhysicalMaterial({
-      map: plazaTex, color: 0xd0deea, metalness: 0.22, roughness: 0.32,
-      clearcoat: 0.55, clearcoatRoughness: 0.26, envMapIntensity: 0.72,
+      map: plazaTex, bumpMap: plazaBump, bumpScale: 0.08,
+      roughnessMap: plazaRough, roughness: 1.0,
+      color: 0xd0deea, metalness: 0.18,
+      clearcoat: 0.42, clearcoatRoughness: 0.34, envMapIntensity: 0.72,
     })
   );
   plaza.rotation.x = -Math.PI / 2;
@@ -628,6 +633,18 @@ export function buildOdyssey({ lite = false, onProgress } = {}) {
       const sc = on ? 1.14 : 0.96;
       lr.scale.lerp(V3(sc, sc, sc), reduce ? 1 : 0.1);
     });
+  });
+
+  // Ground architectural solids, glass wings & sakura trunks with real soft shadows
+  root.traverse((o) => {
+    if (!o.isMesh || o === skyDome) return;
+    if (o === plaza) {
+      o.receiveShadow = true;
+      return;
+    }
+    if (o.material && o.material.isMeshBasicMaterial) return;
+    o.castShadow = !lite;
+    o.receiveShadow = true;
   });
 
   onProgress?.(1.0);

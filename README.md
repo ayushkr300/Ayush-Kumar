@@ -29,7 +29,7 @@ This portfolio highlights real-world projects, case studies, technical skills, a
 - Self-hosted fonts: Familjen Grotesk and Public Sans (SIL OFL)
 - Responsive Design Principles
 
-The 3D world lives in `js/world/` (`world.js` runs the scene and the scroll story; `models.js` and `city.js` build the structures in code; `materials.js` and `env.js` hold the shaders, lighting and sky). Serve the folder over HTTP (for example `python3 -m http.server`); ES modules don't load from `file://`. Add `?q=high` or `?q=low` to the URL to force a quality tier.
+The 3D world lives in `js/odyssey/` (`engine.js` runs the WebGL director and scroll sync; `chapters.js` builds the Sakura & Glass structures and interactive showcases; `textures.js` generates the procedural sky, glazing, plaza, and blossom textures). Serve the folder over HTTP (for example `python3 -m http.server`); ES modules don't load from `file://`.
 
 ## 🏗️ Highlights
 

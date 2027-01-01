@@ -65,8 +65,9 @@ if (canUseWebGL()) {
           scrub: true,
           onUpdate: (self) => odyssey.setProgress(self.progress),
         });
+      } else {
+        addEventListener("scroll", onScroll, { passive: true });
       }
-      addEventListener("scroll", onScroll, { passive: true });
       onScroll();
 
       if (!reduce && matchMedia("(hover: hover) and (pointer: fine)").matches) {
@@ -482,7 +483,7 @@ function appendMsg(text, who, tool = "") {
 }
 $("#bot-reset").addEventListener("click", () => {
   botLog.replaceChildren();
-  appendMsg("Pick a prompt below to preview a sample MCP tool call and ERPNext answer.", "ai");
+  appendMsg("Preview how a permission-aware MCP tool call turns a plain-English request into a safe ERPNext query — pick a prompt below.", "ai");
   botSugg.innerHTML = initSuggs;
 });
 botSugg.addEventListener("click", (e) => {
@@ -492,7 +493,16 @@ botSugg.addEventListener("click", (e) => {
   appendMsg(q, "user");
   b.remove();
   const ans = BOT_DATA[q];
-  setTimeout(() => appendMsg(ans ? ans.text : "Sample response fetched.", "ai", ans?.tool || ""), reduce ? 100 : 420);
+  const typing = document.createElement("p");
+  typing.className = "msg ai typing";
+  typing.setAttribute("aria-label", "Thinking");
+  typing.innerHTML = "<span></span><span></span><span></span>";
+  botLog.append(typing);
+  botLog.scrollTop = botLog.scrollHeight;
+  setTimeout(() => {
+    typing.remove();
+    appendMsg(ans ? ans.text : "Sample response fetched.", "ai", ans?.tool || "");
+  }, reduce ? 120 : 480);
 });
 
 /* ---------- Copy Email ---------- */
@@ -545,6 +555,10 @@ function validateField(f) {
   f.err.hidden = valid;
   return valid;
 }
+Object.values(fields).forEach((f) => {
+  f.el.addEventListener("blur", () => { if (f.el.value.length || f.el.hasAttribute("aria-invalid")) validateField(f); });
+  f.el.addEventListener("input", () => { if (f.el.getAttribute("aria-invalid") === "true") validateField(f); });
+});
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   $("#form-error").hidden = true;
@@ -643,7 +657,7 @@ function runCmd(c) {
   else if (c.proj) openProject(c.proj);
   else if (c.action === "bot") setBot(true);
   else if (c.action === "resume") {
-    const a = document.createElement("a"); a.href = "Ayush_Kumar%202.pdf"; a.download = "Ayush_Kumar_Resume.pdf";
+    const a = document.createElement("a"); a.href = "Ayush_Kumar_Resume.pdf"; a.download = "Ayush_Kumar_Resume.pdf";
     document.body.append(a); a.click(); a.remove();
   } else if (c.ext) {
     if (c.ext.startsWith("mailto:")) location.href = c.ext;
